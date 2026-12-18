@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KAIRO DOJO — Homepage
 
-## Getting Started
+A cinematic homepage for a karate academy, built with Next.js (App Router), TypeScript, Tailwind CSS v4, GSAP + ScrollTrigger and Lenis.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm run build && npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Where to edit
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| What | File |
+| --- | --- |
+| Programs, age ranges, belt order, instructors, contact details, image paths | `src/content/site.ts` |
+| Logo mark (SVG) | `src/components/Logo.tsx`, favicon `src/app/icon.svg` |
+| Colours, type scale, buttons | `src/app/globals.css` |
+| Sections | `src/components/sections/*` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Anything in `[square brackets]` is a placeholder. Replace it with real, verified information before launch.
 
-## Learn More
+## Photography
 
-To learn more about Next.js, take a look at the following resources:
+The images in `public/images` are **AI-generated placeholders**. Replace them with real, consented photography of the dojo before launch. Keep the same filenames, or update the paths in `src/content/site.ts`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Every photo carries one shared monochrome grade: shadows sit on the brand ink, highlights on the brand paper, with the same contrast curve and film grain. The grade is baked into the JPEGs, so the page applies no CSS filters to images. To give new photos the same look, list them in `JOBS` at the top of `scripts/grade-photos.py` and run:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+python scripts/grade-photos.py . path/to/original-photos
+```
 
-## Deploy on Vercel
+It needs Python with Pillow and NumPy, and writes progressive JPEGs to `public/images`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Replacement priority, from most to least visibly artificial:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. `adult.jpg` (Adult Karate panel). The sparring pair still reads as illustrated at full-screen size.
+2. `group-bow.jpg` and `fist.jpg` (gallery).
+3. `junior.jpg` (Junior Warriors panel).
+4. `mentor.jpg`, a hands-only stand-in for the second instructor's portrait.
+5. `little.jpg` (Little Ninjas). The child is shown from behind on purpose. Swap in a real class photo once you have parental consent.
+
+`hero.jpg`, `sensei-1.jpg`, `dojo.jpg` and `philosophy.jpg` hold up well. Each program can set `imagePosition` (a CSS `object-position` value) to control the crop.
+
+## Motion and accessibility
+
+- All animation sits behind `prefers-reduced-motion: no-preference`. Visitors who ask for reduced motion get static content, no smooth scrolling, and a static belt grid in place of the pinned sequence.
+- The Belt Journey (`src/components/sections/BeltJourney.tsx`) is one pinned, scrubbed sequence. A single SVG belt (`src/components/Belt.tsx`) changes colour through the `belts` list in `site.ts`, so adding, removing or reordering belts updates the sequence, the progress bar and the static fallback.
+- Smooth scrolling (Lenis) is driven by GSAP's ticker, so ScrollTrigger stays in sync with it. Every animation is scoped with `useGSAP` and `gsap.matchMedia`, which revert it on unmount.
