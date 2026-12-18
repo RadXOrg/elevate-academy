@@ -8,14 +8,31 @@ const TAIL_L: Pt[] = [[770, 158], [818, 158], [748, 322], [700, 310]];
 const TAIL_R: Pt[] = [[786, 158], [834, 158], [906, 314], [859, 326]];
 /** Tail outline with gently bowed long edges, like soft cotton hanging. */
 const tailPath = (t: Pt[], bow: number) =>
-  `M${t[0]}L${t[1]}Q${(t[1][0] + t[2][0]) / 2 + bow} ${(t[1][1] + t[2][1]) / 2} ${t[2]}L${t[3]}Q${(t[3][0] + t[0][0]) / 2 + bow} ${(t[3][1] + t[0][1]) / 2} ${t[0]}Z`;
+  `M${t[0]}L${t[1]}Q${(t[1][0] + t[2][0]) / 2 + bow} ${(t[1][1] + t[2][1]) / 2} ${t[2]}` +
+  // the cut end sags a little under its own weight
+  `Q${(t[2][0] + t[3][0]) / 2} ${(t[2][1] + t[3][1]) / 2 + 5} ${t[3]}` +
+  `Q${(t[3][0] + t[0][0]) / 2 + bow} ${(t[3][1] + t[0][1]) / 2} ${t[0]}Z`;
 const TAILS = [
   { t: TAIL_L, bow: 6 },
   { t: TAIL_R, bow: -6 },
 ];
 
-const KNOT_BODY = "M746 100C772 90 828 90 854 100C860 130 861 160 858 188C830 199 770 199 742 188C739 160 740 130 746 100Z";
-const KNOT_WRAP = "M741 146C782 136 820 116 857 99L859 136C822 150 784 172 742 186Z";
+const KNOT_BODY = "M745 101C771 88 829 88 855 101C862 129 863 162 859 189C831 201 769 201 741 189C737 162 738 129 745 101Z";
+/** The over-strand: fuller in the middle, pinched where it turns round the sides. */
+const KNOT_WRAP = "M740 148C776 142 818 118 857 99L860 132C826 156 786 178 741 187Z";
+
+/** Centre fold line of a tail, slightly off-centre like pressed cotton. */
+function tailFold(t: Pt[]) {
+  const a = lerp(t[0], t[1], 0.46);
+  const b = lerp(t[3], t[2], 0.54);
+  return `M${a[0]} ${a[1] + 10}L${b[0]} ${b[1] - 6}`;
+}
+/** Stitched hem across the end of a tail. */
+function tailHem(t: Pt[]) {
+  const a = lerp(t[3], t[0], 0.08);
+  const b = lerp(t[2], t[1], 0.08);
+  return `M${a[0]} ${a[1]}L${b[0]} ${b[1]}`;
+}
 
 /** Stitch rows running down a tail, parallel to its long edges. */
 function tailStitches(t: Pt[]) {
@@ -64,6 +81,11 @@ export function Belt({ color, className, style }: { color?: string; className?: 
           <stop offset=".5" stopColor="#fff" stopOpacity="0" />
           <stop offset="1" stopColor="#000" stopOpacity=".38" />
         </radialGradient>
+        {/* Ambient occlusion where the band disappears into the knot */}
+        <radialGradient id={u("ao")} cx="800" cy="143" r="120" gradientUnits="userSpaceOnUse">
+          <stop offset=".45" stopColor="#000" stopOpacity=".32" />
+          <stop offset="1" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
         <linearGradient id={u("fade")} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#000" stopOpacity=".55" />
           <stop offset=".18" stopColor="#000" stopOpacity="0" />
@@ -101,6 +123,10 @@ export function Belt({ color, className, style }: { color?: string; className?: 
           {tailStitches(t).map((d) => (
             <path key={d} d={d} {...stitch} />
           ))}
+          <path d={tailHem(t)} {...stitch} />
+          {/* pressed centre fold: a lit ridge with its shadow beside it */}
+          <path d={tailFold(t)} stroke="rgba(255,255,255,.07)" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <path d={tailFold(t)} stroke="rgba(0,0,0,.12)" strokeWidth="2.5" fill="none" transform={`translate(${i ? 3 : -3} 0)`} />
         </g>
       ))}
 
@@ -110,6 +136,10 @@ export function Belt({ color, className, style }: { color?: string; className?: 
       {[121, 131.5, 143, 154.5, 165].map((y) => (
         <path key={y} d={`M-20 ${y}H1620`} {...stitch} />
       ))}
+      {/* rounded edges: lit top, shadowed underside */}
+      <path d="M-20 110.8H1620" stroke="rgba(255,255,255,.22)" strokeWidth="1.2" />
+      <path d="M-20 175.2H1620" stroke="rgba(0,0,0,.4)" strokeWidth="1.6" />
+      <rect x="660" y="110" width="280" height="66" fill={`url(#${u("ao")})`} />
       {/* Embroidered tab: the one red detail */}
       <rect x="1080" y="117" width="26" height="52" fill="#E63946" />
       <path d="M1084 124h18M1084 162h18" stroke="rgba(255,255,255,.5)" strokeWidth="1" strokeDasharray="2 2" />
@@ -120,11 +150,20 @@ export function Belt({ color, className, style }: { color?: string; className?: 
         <path d={KNOT_BODY} fill="var(--belt)" {...edge} />
         <path d={KNOT_BODY} fill={`url(#${u("knot")})`} />
         {/* soft shadow cast by the wrap */}
-        <path d="M742 186C784 172 822 150 859 136L859 150C822 164 786 184 744 196Z" fill="#000" opacity=".28" />
+        <path d="M741 187C786 178 826 156 860 132L860 147C826 170 788 190 743 197Z" fill="#000" opacity=".28" />
         <path d={KNOT_WRAP} fill="var(--belt)" {...edge} />
         <path d={KNOT_WRAP} fill={`url(#${u("band")})`} />
-        <path d="M744 155C784 145 820 126 857 109M744 176C786 162 822 141 858 125" {...stitch} />
-        <path d="M748 102C752 132 752 160 748 186M852 102C856 132 856 160 852 186" stroke="rgba(0,0,0,.18)" strokeWidth="1.5" fill="none" />
+        <path d="M741 149C776 143 818 119 856 101" stroke="rgba(255,255,255,.28)" strokeWidth="1.2" fill="none" />
+        <path d="M744 158C780 150 818 129 857 110M744 177C784 166 822 145 859 123" {...stitch} />
+        <path d="M748 103C752 132 752 161 748 187M852 103C856 132 856 161 852 187" stroke="rgba(0,0,0,.18)" strokeWidth="1.5" fill="none" />
+        {/* fabric bunching where the knot is pulled tight */}
+        <path
+          d="M760 96C770 104 779 106 791 104M812 104C825 107 836 104 846 97M757 195C771 188 785 187 798 190M806 191C820 188 834 189 847 195"
+          stroke="rgba(0,0,0,.24)"
+          strokeWidth="1.4"
+          fill="none"
+          strokeLinecap="round"
+        />
       </g>
 
       {/* Fabric texture + edge falloff, clipped to the belt */}

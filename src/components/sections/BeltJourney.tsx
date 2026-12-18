@@ -22,7 +22,7 @@ export function BeltJourney() {
         const names = q("[data-bj-name]");
         const msgs = q("[data-bj-msg]");
         const segs = q("[data-bj-seg]");
-        const belt = q("[data-bj-belt]")[0];
+        const belt = q("[data-bj-belt]")[0] as HTMLElement;
         const counter = q("[data-bj-counter]")[0];
         const knot = q("[data-bj-belt] [data-belt-knot]");
         const tails = q("[data-bj-belt] [data-belt-tail]");
@@ -30,10 +30,31 @@ export function BeltJourney() {
         gsap.set(names, { y: 0, yPercent: 110 });
         gsap.set(msgs, { autoAlpha: 0, y: 24 });
         gsap.set(segs, { scaleX: 0 });
-        gsap.set(belt, { clipPath: "inset(0% 50% 0% 50%)", "--belt": belts[0].color });
+        gsap.set(belt, { clipPath: "inset(0% 50% 0% 50%)" });
+
+        // Belt colour is a pure function of the timeline's time, written to the CSS variable
+        // (and the glow) on every update. Tweening "--belt" directly made GSAP record stale or
+        // empty start values, which left the first (white) stage transparent or the wrong colour.
+        const glow = q("[data-bj-glow]")[0] as HTMLElement;
+        const colorEase = gsap.parseEase("power2.inOut");
+        const stageStart = (i: number) => 2.6 + (i - 1) * 1.6 + 0.4;
+        const paintAt = (t: number) => {
+          let color = belts[0].color;
+          for (let i = 1; i < n; i++) {
+            const p = (t - stageStart(i)) / 1.1;
+            if (p <= 0) break;
+            color = p >= 1 ? belts[i].color : gsap.utils.interpolate(belts[i - 1].color, belts[i].color, colorEase(p));
+          }
+          belt.style.setProperty("--belt", color);
+          glow.style.backgroundColor = color;
+        };
+        paintAt(0);
         gsap.set(tails, { scaleY: 0, transformOrigin: "50% 0%" });
 
-        const tl = gsap.timeline({ defaults: { ease: "power2.inOut", duration: 1 } });
+        const tl = gsap.timeline({
+          defaults: { ease: "power2.inOut", duration: 1 },
+          onUpdate: () => paintAt(tl.time()),
+        });
 
         // Opening: the headline holds, then gives way to the belt
         tl.to(q("[data-bj-intro] > span > span"), { yPercent: -110, stagger: 0.06, duration: 0.9, ease: "power3.in" }, 0.5)
@@ -53,8 +74,6 @@ export function BeltJourney() {
             .to(names[i], { yPercent: 0, duration: 0.8, ease: "power3.out" }, at + 0.55)
             .to(msgs[i - 1], { autoAlpha: 0, y: -24, duration: 0.5 }, at)
             .to(msgs[i], { autoAlpha: 1, y: 0, duration: 0.6 }, at + 0.75)
-            .to(belt, { "--belt": b.color, duration: 1.1 }, at + 0.1)
-            .to(q("[data-bj-glow]"), { backgroundColor: b.color, duration: 1.1 }, at + 0.1)
             .to(knot, { scale: 1.07, svgOrigin: "800 143", yoyo: true, repeat: 1, duration: 0.4 }, at + 0.35)
             .to(segs[i], { scaleX: 1, duration: 1.1, ease: "none" }, at)
             .addLabel(`b${i}`, at + 1.3);

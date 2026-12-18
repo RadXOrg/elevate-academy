@@ -39,9 +39,12 @@ export function Philosophy() {
         // Word-by-word reveal tied to scroll
         gsap.fromTo(
           "[data-word]",
-          { opacity: 0.1, yPercent: 30 },
+          // y is pinned to 0 at both ends: otherwise GSAP can bake the starting yPercent into a
+          // pixel y on refresh, leaving every word 30% low and clipped by its mask.
+          { opacity: 0.1, y: 0, yPercent: 30 },
           {
             opacity: 1,
+            y: 0,
             yPercent: 0,
             stagger: 0.12,
             ease: "power2.out",

@@ -176,7 +176,7 @@ export function Hero() {
                 {l.word}
                 <span data-hero-dot className="inline-block origin-[50%_80%] text-blood">
                   .
-                </span>
+                </span>{" "}
               </span>
             </span>
           ))}
