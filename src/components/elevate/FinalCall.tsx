@@ -5,7 +5,7 @@ import { contact, images } from "@/content/elevate";
 /** Final call to action + verified contact details. */
 export function FinalCall() {
   return (
-    <section id="contact" aria-labelledby="contact-title" className="relative overflow-hidden bg-ink text-paper">
+    <section id="contact" aria-labelledby="contact-title" className="cv-auto relative overflow-hidden bg-ink text-paper">
       <div aria-hidden className="absolute inset-0">
         <Image src={images.exterior} alt="" fill sizes="100vw" className="object-cover opacity-[0.28]" />
         <div className="absolute inset-0 bg-gradient-to-b from-ink via-ink/60 to-ink" />

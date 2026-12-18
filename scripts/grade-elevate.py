@@ -23,8 +23,9 @@ def scurve(x, contrast):
 def grade(src, out, width=1920, contrast=1.12, exposure=1.0, red_keep=0.85):
     im = Image.open(src).convert("RGB")
     src_w = im.width
-    # previews carry a 1-2px light border: trim it
-    im = im.crop((2, 2, im.width - 2, im.height - 2))
+    # small Canva previews carry a 1-2px light border: trim it (full exports have none)
+    if src_w < 1000:
+        im = im.crop((2, 2, im.width - 2, im.height - 2))
     if im.width != width:
         ratio = 9 / 16 if abs(im.width / im.height - 16 / 9) < 0.05 else im.height / im.width
         h = round(width * ratio)

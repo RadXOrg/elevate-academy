@@ -1,9 +1,6 @@
-"use client";
-
 import Image from "next/image";
-import { useRef } from "react";
 import { ArrowRight } from "lucide-react";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { MotionSection } from "@/components/MotionSection";
 import { disciplines } from "@/content/elevate";
 
 /**
@@ -12,37 +9,8 @@ import { disciplines } from "@/content/elevate";
  * Hidden on large screens with motion, where the cinematic layers in <Arena/> take over.
  */
 export function DisciplinesList() {
-  const root = useRef<HTMLElement>(null);
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add(MQ.mobile, () => {
-        gsap.utils.toArray<HTMLElement>("[data-chapter]").forEach((ch) => {
-          gsap.fromTo(
-            ch.querySelector("[data-ch-img]"),
-            { scale: 1.18 },
-            { scale: 1, ease: "none", scrollTrigger: { trigger: ch, start: "top bottom", end: "bottom top", scrub: true } },
-          );
-          gsap.fromTo(
-            ch.querySelectorAll("[data-ch-l] > span"),
-            { y: 0, yPercent: 110 },
-            { yPercent: 0, stagger: 0.08, duration: 1, ease: "expo.out", scrollTrigger: { trigger: ch, start: "top 65%" } },
-          );
-          gsap.fromTo(
-            ch.querySelectorAll("[data-ch-f]"),
-            { autoAlpha: 0, y: 16 },
-            { autoAlpha: 1, y: 0, stagger: 0.07, duration: 0.7, ease: "power2.out", scrollTrigger: { trigger: ch, start: "top 60%" } },
-          );
-        });
-      });
-      return () => mm.revert();
-    },
-    { scope: root },
-  );
-
   return (
-    <section ref={root} id="disciplines" aria-labelledby="disciplines-title" className="arena-list relative bg-ink text-paper">
+    <MotionSection kind="disciplines" id="disciplines" aria-labelledby="disciplines-title" className="arena-list relative bg-ink text-paper">
       <header className="mx-auto max-w-[1840px] px-5 pb-10 pt-24 md:px-10 md:pt-32">
         <p className="rm-only mb-4 font-display text-[clamp(2.2rem,8vw,6rem)] font-extrabold uppercase leading-[0.9] tracking-[-0.04em]">
           Welcome to Elevate<span className="text-blood">.</span>
@@ -100,6 +68,6 @@ export function DisciplinesList() {
           </div>
         </article>
       ))}
-    </section>
+    </MotionSection>
   );
 }

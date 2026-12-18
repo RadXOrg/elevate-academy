@@ -19,12 +19,12 @@ export function Schedule() {
     .filter((r) => r.classes.length);
 
   return (
-    <section id="schedule" aria-labelledby="schedule-title" className="relative bg-paper text-ink">
+    <section id="schedule" aria-labelledby="schedule-title" className="cv-auto relative bg-paper text-ink">
       <div className="mx-auto max-w-[1840px] px-5 py-24 md:px-10 md:py-36">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-5 xl:col-span-4">
             <p className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.32em] text-ink/60">
-              <span className="text-blood">03</span>
+              <span className="text-blood-deep">03</span>
               <span className="h-px w-10 bg-ink/25" />
               Training schedule
             </p>
@@ -91,7 +91,7 @@ export function Schedule() {
               <table className="mt-8 w-full border-collapse text-left">
                 <caption className="sr-only">Class times, Monday to Friday</caption>
                 <thead>
-                  <tr className="border-b border-ink/15 text-[10px] uppercase tracking-[0.28em] text-ink/55">
+                  <tr className="border-b border-ink/15 text-[10px] uppercase tracking-[0.28em] text-ink/65">
                     <th scope="col" className="py-3 pr-4 font-medium">Time</th>
                     <th scope="col" className="py-3 pr-4 font-medium">Class</th>
                     <th scope="col" className="hidden py-3 font-medium sm:table-cell">Group</th>
@@ -115,7 +115,7 @@ export function Schedule() {
                 </tbody>
               </table>
             )}
-            <p className="mt-6 text-xs text-ink/55">
+            <p className="mt-6 text-xs text-ink/65">
               Source: the academy&apos;s published timetable. A dash means the timetable lists no group for that class.
             </p>
           </div>

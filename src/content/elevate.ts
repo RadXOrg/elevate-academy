@@ -90,8 +90,8 @@ export const disciplines: {
     copy: "Ideal for children — it develops discipline, confidence and respect — and highly effective for adults looking for technique and flexibility.",
     includes: ["Forms (poomsae)", "Sparring", "Self-defence", "Belt progression"],
     image: "/images/elevate/taekwondo.jpg",
-    imageAlt: "A student in a white uniform tightens a belt before training",
-    focus: "50% 45%",
+    imageAlt: "A taekwondo athlete in a white dobok and black belt holds a high side kick under a spotlight",
+    focus: "48% 38%",
   },
   {
     key: "personal",

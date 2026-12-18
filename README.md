@@ -36,9 +36,9 @@ Everything business-related comes from elevateacademytirana.com (December 2026):
 
 | Item | Status |
 | --- | --- |
-| Exterior, interior, boxing, kickboxing photos | AI-generated art direction, exported only as 596px previews and upscaled. Export the full-size originals from the Canva design, or replace them with real photos of the academy, then run `scripts/grade-elevate.py` |
-| Taekwondo photo | Interim image (belt tie). Replace with a Taekwondo dobok photo |
-| Personal training photo | Interim image (hands guiding a fist). Replace with a coach session photo |
+| Exterior, interior, boxing, kickboxing photos | AI-generated art direction (not the academy's real premises, athletes or coaches), now from the full 1920×1080 Canva exports. Replace with real photos of the academy when available, then run `scripts/grade-elevate.py`. If the exterior framing changes, re-measure the doorway and update `--door-*` in `globals.css` |
+| Taekwondo photo | AI-generated (V1.1): a WT-style dobok side kick, 1760×2336 source graded to 1200px. Not an Elevate student; replace with a real academy photo when available |
+| Personal training photo | Still interim (hands guiding a fist). The brief asks for a coach guiding an athlete one-to-one; generation credits ran out during V1.1, so this is the next image to replace |
 | Coach portraits | None yet ("Photo coming soon" plates) |
 | Taekwondo coach | Placeholder card; the client site lists no Taekwondo coach |
 | Taekwondo belt order | Placeholder (a common WT coloured-belt order); confirm the academy's grading sequence. Set `beltsArePlaceholder` to `false` once confirmed |
@@ -57,3 +57,15 @@ This produces a monochrome duotone grade. With `red_keep` above 0, glove and wra
 - All animation sits behind `prefers-reduced-motion: no-preference`, using `gsap.matchMedia` and `useGSAP` so it reverts on unmount.
 - The fixed "Skip intro" button jumps past the pin to the schedule. A "Skip to schedule" link is the first focusable element.
 - Lenis smooth scrolling runs on GSAP's ticker, so ScrollTrigger stays in sync with it.
+
+## Browser testing (V1.1)
+
+Tested on the production build at 320, 390, 768 and 1440 px, plus reduced motion, with Playwright 1.65.1:
+
+| Engine | Result |
+|---|---|
+| Chromium (Chrome 159, Edge 159, Playwright Chromium) | Full sequence, 3D doors, all transitions, Skip Intro, mobile menu, deep links |
+| Firefox 159 | Same as Chromium, including the 3D door perspective |
+| WebKit 27.2 (Playwright, Windows) | Everything works except the door depth: this Windows build of WebKit does not render CSS `perspective` at all (a one-element test square stays flat too), so the leaves look like they squeeze instead of swing |
+
+Real Safari on macOS and iOS uses Apple's compositor, which supports 3D perspective, but it was not available for testing here. Check the door sequence on an iPhone and a Mac before launch.

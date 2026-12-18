@@ -6,6 +6,8 @@
   --color-ink-2: #141417;
   --color-paper: #f5f3ef;
   --color-blood: #e63946;
+  /* the accent for small text on paper: #e63946 is 3.8:1 there, this is 5.6:1 */
+  --color-blood-deep: #c1121f;
   --color-mute: #888888;
 
   --font-display: var(--font-syne), "Arial Black", sans-serif;
@@ -37,14 +39,17 @@ body {
   transition: outline-offset 0.25s var(--ease-dojo);
 }
 
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-  font-kerning: normal;
-}
-p {
-  text-wrap: pretty;
+/* In the base layer so utilities (e.g. whitespace-nowrap) can override it */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    font-kerning: normal;
+  }
+  p {
+    text-wrap: pretty;
+  }
 }
 
 @layer components {
@@ -237,6 +242,13 @@ p {
   writing-mode: vertical-rl;
 }
 
+/* Below-the-fold sections: skip their layout and paint until they near the viewport.
+   'auto' remembers the real height once rendered, so the scrollbar settles. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1000px;
+}
+
 /* ============ ELEVATE · Enter the Arena ============ */
 /* A 16:9 box that always covers the viewport, like object-fit: cover.
    Every layer of the entrance lives in this box so photo, doorway and doors stay aligned. */
@@ -255,32 +267,47 @@ p {
     height: max(100svh, 56.25vw);
   }
 }
-/* Doorway, measured on exterior.jpg (percent of the frame) */
+/* Doorway, measured on exterior.jpg (percent of the frame; full-resolution export) */
 .arena-box {
-  --door-l: 38.28%;
-  --door-t: 21.4%;
-  --door-w: 23.49%;
-  --door-h: 48.32%;
+  --door-l: 38.36%;
+  --door-t: 21.74%;
+  --door-w: 23.33%;
+  --door-h: 47.74%;
 }
-/* The facade with the doorway cut out, so the interior shows through */
+/* The facade with the doorway cut out, so the interior shows through.
+   Mask position p% = left / (100 - width): 38.36/76.67 and 21.74/52.26 */
 .arena-facade {
   -webkit-mask:
     linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat,
-    linear-gradient(#000 0 0) 50.03% 41.41% / var(--door-w) var(--door-h) no-repeat;
+    linear-gradient(#000 0 0) 50.03% 41.6% / var(--door-w) var(--door-h) no-repeat;
   -webkit-mask-composite: xor;
   mask:
     linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat exclude,
-    linear-gradient(#000 0 0) 50.03% 41.41% / var(--door-w) var(--door-h) no-repeat;
+    linear-gradient(#000 0 0) 50.03% 41.6% / var(--door-w) var(--door-h) no-repeat;
 }
-.arena-doorway {
+.arena-doorway,
+.arena-crack {
   position: absolute;
   left: var(--door-l);
   top: var(--door-t);
   width: var(--door-w);
   height: var(--door-h);
-  perspective: calc(max(100vw, 177.78vh) * 0.75);
-  perspective-origin: 50% 55%;
+}
+.arena-doorway {
+  /* about 1.5x the doorway width: close enough that the leaves visibly swing into depth */
+  perspective: calc(max(100vw, 177.78vh) * 0.36);
+  perspective-origin: 50% 58%;
   transform-style: preserve-3d;
+}
+@supports (height: 100svh) {
+  .arena-doorway { perspective: calc(max(100vw, 177.78svh) * 0.36); }
+}
+/* Light from inside, seen through the seam as the doors unlatch.
+   Sits behind the facade and the leaves, so it only shows in the gap. */
+.arena-crack {
+  background:
+    linear-gradient(90deg, transparent 47%, rgba(255, 250, 240, 0.95) 50%, transparent 53%),
+    radial-gradient(22% 60% at 50% 55%, rgba(255, 248, 236, 0.55), transparent 75%);
 }
 .arena-leaf {
   position: absolute;
@@ -302,19 +329,40 @@ p {
 .arena-leaf-tex > img {
   position: absolute;
   max-width: none;
-  width: 851.4%;   /* 100 / 11.745 */
-  height: 206.95%; /* 100 / 48.32 */
-  top: -44.29%;    /* 21.4 / 48.32 */
+  width: 857.27%;  /* 100 / 11.665 (leaf = half the doorway) */
+  height: 209.47%; /* 100 / 47.74 */
+  top: -45.54%;    /* 21.74 / 47.74 */
 }
-.arena-leaf-l .arena-leaf-tex > img { left: -325.93%; } /* 38.28 / 11.745 */
-.arena-leaf-r .arena-leaf-tex > img { left: -425.93%; } /* 50.025 / 11.745 */
-/* Door thickness: a narrow face on the free edge, folded back 90° */
+.arena-leaf-l .arena-leaf-tex > img { left: -328.85%; } /* 38.36 / 11.665 */
+.arena-leaf-r .arena-leaf-tex > img { left: -428.85%; } /* 50.025 / 11.665 */
+/* Door thickness: a narrow face on the free edge, folded back 90°.
+   Lit from inside, so it reads as a solid slab once the leaf turns. */
 .arena-edge {
   position: absolute;
   top: 0;
   height: 100%;
-  width: 7%;
-  background: linear-gradient(90deg, #050506, #2a2a2e 45%, #0d0d0f);
+  width: 8%;
+  background: linear-gradient(90deg, #0b0b0d, #5c5c62 40%, #2a2a2e 70%, #0b0b0d);
+}
+/* Boxing: a spotlight that opens from the rig above the ring (soft edge, scrubbed via --bs) */
+.arena-spot {
+  --bs: -16%;
+  -webkit-mask-image: radial-gradient(circle at 56% -8%, #000 var(--bs), transparent calc(var(--bs) + 16%));
+  mask-image: radial-gradient(circle at 56% -8%, #000 var(--bs), transparent calc(var(--bs) + 16%));
+}
+/* Kickboxing: a feathered diagonal sweep that follows the line of the kick (--kw) */
+.arena-kick {
+  --kw: -15%;
+  -webkit-mask-image: linear-gradient(235deg, #000 var(--kw), transparent calc(var(--kw) + 10%));
+  mask-image: linear-gradient(235deg, #000 var(--kw), transparent calc(var(--kw) + 10%));
+}
+.arena-kick-streak {
+  background: linear-gradient(
+    235deg,
+    transparent calc(var(--kw) - 4%),
+    rgba(245, 243, 239, 0.22) calc(var(--kw) + 1%),
+    transparent calc(var(--kw) + 5%)
+  );
 }
 .arena-leaf-l .arena-edge { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
 .arena-leaf-r .arena-edge { left: 0; transform-origin: 0% 50%; transform: rotateY(90deg); }

@@ -20,12 +20,12 @@ export function registerScrollTarget(hash: string, getY: () => number | null) {
 }
 
 /** Scrolls to an in-page anchor through Lenis when active, natively otherwise. */
-export function scrollToHash(hash: string, lenis: Lenis | null) {
+export function scrollToHash(hash: string, lenis: Lenis | null, immediate = false) {
   const override = scrollTargets.get(hash)?.();
   const target = hash === "#top" ? 0 : override ?? document.querySelector<HTMLElement>(hash);
   if (target === null) return;
   if (lenis) {
-    lenis.scrollTo(target, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
+    lenis.scrollTo(target, immediate ? { immediate: true, force: true } : { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
   } else if (typeof target === "number") {
     window.scrollTo({ top: target });
   } else {
@@ -58,7 +58,24 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the instance once created
     setLenis(instance);
 
+    // A deep link (/#coaches) is resolved by the browser before hydration, i.e. before the
+    // pinned entrance adds its scroll length, so it lands short. Jump again once it exists.
+    let raf = 0;
+    const hash = window.location.hash;
+    if (hash.length > 1 && hash !== "#top") {
+      raf = requestAnimationFrame(() => {
+        raf = requestAnimationFrame(() => {
+          try {
+            if (document.querySelector(hash)) scrollToHash(hash, instance, true);
+          } catch {
+            /* not a valid selector: ignore */
+          }
+        });
+      });
+    }
+
     return () => {
+      cancelAnimationFrame(raf);
       gsap.ticker.remove(tick);
       instance.destroy();
       setLenis(null);

@@ -3,7 +3,7 @@ import { brand, contact, nav } from "@/content/elevate";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/10 bg-ink text-paper">
+    <footer className="cv-auto border-t border-white/10 bg-ink text-paper">
       <div className="mx-auto grid max-w-[1840px] gap-10 px-5 py-14 md:grid-cols-12 md:px-10">
         <div className="md:col-span-5">
           <ElevateLogo />

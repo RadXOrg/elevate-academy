@@ -7,12 +7,12 @@ import { coaches } from "@/content/elevate";
  */
 export function Coaches() {
   return (
-    <section id="coaches" aria-labelledby="coaches-title" className="relative bg-paper text-ink">
+    <section id="coaches" aria-labelledby="coaches-title" className="cv-auto relative bg-paper text-ink">
       <div className="mx-auto max-w-[1840px] px-5 py-24 md:px-10 md:py-36">
         <div className="flex flex-wrap items-end justify-between gap-8">
           <div>
             <p className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.32em] text-ink/60">
-              <span className="text-blood">05</span>
+              <span className="text-blood-deep">05</span>
               <span className="h-px w-10 bg-ink/25" />
               Meet the coaches
             </p>
@@ -22,11 +22,11 @@ export function Coaches() {
           </div>
         </div>
 
-        <ul className="mt-16 grid gap-6 lg:grid-cols-2">
+        <ul className="mt-16 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {coaches.map((c) => {
             const initials = c.placeholder ? "TKD" : c.name.split(" ").map((p) => p[0]).join("");
             return (
-              <li key={c.name} className="group grid overflow-hidden bg-ink text-paper sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-cols-1">
+              <li key={c.name} className="group grid min-w-0 grid-cols-1 overflow-hidden bg-ink text-paper sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-cols-1">
                 <div className="relative aspect-[4/5] overflow-hidden bg-ink-2 sm:aspect-auto sm:min-h-[420px] lg:aspect-[16/9] lg:min-h-0" role="img" aria-label={`${c.name}: portrait to be added`}>
                   <div
                     aria-hidden
@@ -42,7 +42,7 @@ export function Coaches() {
                 </div>
                 <div className="flex flex-col p-7 md:p-10">
                   <p className="text-[11px] font-medium uppercase tracking-[0.3em] text-blood">{c.role}</p>
-                  <h3 className="mt-3 break-words font-display text-[clamp(1.6rem,2.3vw,2.5rem)] font-extrabold uppercase leading-[0.95] tracking-[-0.03em]">
+                  <h3 className="mt-3 break-words [overflow-wrap:anywhere] font-display text-[clamp(1.6rem,2.3vw,2.5rem)] font-extrabold uppercase leading-[0.95] tracking-[-0.03em]">
                     {c.name}
                   </h3>
                   <p className={`mt-2 text-sm ${c.placeholder ? "text-paper/50 italic" : "text-paper/70"}`}>{c.experience}</p>

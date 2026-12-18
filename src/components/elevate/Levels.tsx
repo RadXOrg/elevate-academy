@@ -1,8 +1,5 @@
-"use client";
-
-import { useRef } from "react";
 import { Belt } from "@/components/Belt";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { MotionSection } from "@/components/MotionSection";
 import { beltsArePlaceholder, levels, taekwondoBelts } from "@/content/elevate";
 
 /**
@@ -11,35 +8,8 @@ import { beltsArePlaceholder, levels, taekwondoBelts } from "@/content/elevate";
  * belt system is implied for them.
  */
 export function Levels() {
-  const root = useRef<HTMLElement>(null);
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add(MQ.motion, () => {
-        gsap.fromTo(
-          "[data-belt-item]",
-          { autoAlpha: 0, y: 30 },
-          { autoAlpha: 1, y: 0, stagger: 0.08, duration: 0.9, ease: "power3.out", scrollTrigger: { trigger: "[data-belts]", start: "top 80%" } },
-        );
-        gsap.fromTo(
-          "[data-belt-item] svg",
-          { clipPath: "inset(0% 50% 0% 50%)" },
-          { clipPath: "inset(0% 0% 0% 0%)", stagger: 0.08, duration: 1.2, ease: "expo.out", scrollTrigger: { trigger: "[data-belts]", start: "top 80%" } },
-        );
-        gsap.fromTo(
-          "[data-level]",
-          { autoAlpha: 0, x: -20 },
-          { autoAlpha: 1, x: 0, stagger: 0.1, duration: 0.8, scrollTrigger: { trigger: "[data-levels]", start: "top 80%" } },
-        );
-      });
-      return () => mm.revert();
-    },
-    { scope: root },
-  );
-
   return (
-    <section ref={root} id="levels" aria-labelledby="levels-title" className="relative bg-ink text-paper">
+    <MotionSection kind="levels" id="levels" aria-labelledby="levels-title" className="cv-auto relative bg-ink text-paper">
       <div className="mx-auto max-w-[1840px] px-5 py-24 md:px-10 md:py-36">
         <p className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.32em] text-paper/60">
           <span className="text-blood">04</span>
@@ -101,6 +71,6 @@ export function Levels() {
           ))}
         </div>
       </div>
-    </section>
+    </MotionSection>
   );
 }

@@ -5,7 +5,7 @@ import { journal } from "@/content/elevate";
 export function Journal() {
   const [lead, ...rest] = journal;
   return (
-    <section id="journal" aria-labelledby="journal-title" className="relative bg-ink text-paper">
+    <section id="journal" aria-labelledby="journal-title" className="cv-auto relative bg-ink text-paper">
       <div className="mx-auto max-w-[1840px] px-5 py-24 md:px-10 md:py-36">
         <p className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.32em] text-paper/60">
           <span className="text-blood">06</span>
