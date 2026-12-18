@@ -7,16 +7,34 @@ import { gsap, ScrollTrigger } from "@/lib/gsap";
 const LenisContext = createContext<Lenis | null>(null);
 export const useLenis = () => useContext(LenisContext);
 
+/**
+ * Anchors that live inside a pinned scene have no box of their own to scroll to.
+ * A scene registers a function returning the scroll position for such a hash.
+ */
+const scrollTargets = new Map<string, () => number | null>();
+export function registerScrollTarget(hash: string, getY: () => number | null) {
+  scrollTargets.set(hash, getY);
+  return () => {
+    if (scrollTargets.get(hash) === getY) scrollTargets.delete(hash);
+  };
+}
+
 /** Scrolls to an in-page anchor through Lenis when active, natively otherwise. */
 export function scrollToHash(hash: string, lenis: Lenis | null) {
-  const target = hash === "#top" ? 0 : document.querySelector<HTMLElement>(hash);
+  const override = scrollTargets.get(hash)?.();
+  const target = hash === "#top" ? 0 : override ?? document.querySelector<HTMLElement>(hash);
   if (target === null) return;
   if (lenis) {
     lenis.scrollTo(target, { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
   } else if (typeof target === "number") {
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: target });
   } else {
     target.scrollIntoView();
+  }
+  const el = document.querySelector<HTMLElement>(hash);
+  if (el && typeof target === "number" && hash !== "#top") {
+    el.setAttribute("tabindex", "-1");
+    el.focus({ preventScroll: true });
   }
   if (typeof target !== "number") {
     target.setAttribute("tabindex", "-1");

@@ -16,9 +16,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "KAIRO DOJO — Strength Begins Within",
+  title: "Elevate Academy — Boxing, Kickboxing & Taekwondo in Tirana",
   description:
-    "A modern karate academy for children, teens and adults. Discipline, strength and respect, taught with care.",
+    "A martial arts gym in Tirana for every age, from 4 years old to adults. Boxing, kickboxing, taekwondo and personal training. First class free.",
 };
 
 export const viewport: Viewport = {

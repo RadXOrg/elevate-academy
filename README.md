@@ -1,50 +1,59 @@
-# KAIRO DOJO — Homepage
+# ELEVATE ACADEMY — Enter the Arena
 
-A cinematic homepage for a karate academy, built with Next.js (App Router), TypeScript, Tailwind CSS v4, GSAP + ScrollTrigger and Lenis.
+A cinematic homepage for Elevate Academy, a combat sports academy in Tirana. Built with Next.js (App Router), TypeScript, Tailwind CSS v4, GSAP + ScrollTrigger and Lenis.
+
+Branch `elevate-academy`. The previous KAIRO DOJO site is preserved on branch `kairo-dojo-v3` (tags `v3`, `v3.1`); its section components are still in `src/components/sections` and `src/content/site.ts`, but the homepage no longer uses them.
 
 ## Run it
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
+npm run dev -- -p 3417   # http://localhost:3417
 npm run build && npm start
 ```
 
-## Where to edit
+## How the experience works
 
-| What | File |
+| Layer | Where |
 | --- | --- |
-| Programs, age ranges, belt order, instructors, contact details, image paths | `src/content/site.ts` |
-| Logo mark (SVG) | `src/components/Logo.tsx`, favicon `src/app/icon.svg` |
-| Colours, type scale, buttons | `src/app/globals.css` |
-| Sections | `src/components/sections/*` |
+| Pinned entrance and the four disciplines (desktop) | `src/components/arena/Arena.tsx` |
+| Disciplines as normal-scroll chapters (mobile, tablet, reduced motion) | `src/components/arena/DisciplinesList.tsx` |
+| Door geometry, masks, 3D leaves | "ELEVATE · Enter the Arena" block in `src/app/globals.css` |
+| Schedule, levels, coaches, journal, final call, footer | `src/components/elevate/*` |
+| All business content (contact, timetable, coaches, articles, belts) | `src/content/elevate.ts` |
 
-Anything in `[square brackets]` is a placeholder. Replace it with real, verified information before launch.
+The doors are a hybrid 2.5D effect. The exterior photograph has its doorway cut out with a CSS mask, and two CSS 3D planes, textured with their own slice of the same photograph, swing on hinges at the outer jambs. The interior photograph sits on a separate far layer. The camera push scales the near facade much faster than the room, which gives the parallax of walking through. No WebGL, video or frame sequence is needed.
 
-## Photography
+Desktop (1024px and wider): one pin of about 10 screen heights, scrubbed, with no snapping. Below 1024px: a short entrance pin of about 3.2 screen heights, then normal scrolling. With `prefers-reduced-motion: reduce` nothing is pinned or animated; the entrance is a still frame with an "Enter" link.
 
-The images in `public/images` are **AI-generated placeholders**. Replace them with real, consented photography of the dojo before launch. Keep the same filenames, or update the paths in `src/content/site.ts`.
+If you replace the exterior photo, re-measure the doorway and update `--door-l`, `--door-t`, `--door-w`, `--door-h` and the mask position in `globals.css`.
 
-Every photo carries one shared monochrome grade: shadows sit on the brand ink, highlights on the brand paper, with the same contrast curve and film grain. The grade is baked into the JPEGs, so the page applies no CSS filters to images. To give new photos the same look, list them in `JOBS` at the top of `scripts/grade-photos.py` and run:
+## Content sources
+
+Everything business-related comes from elevateacademytirana.com (December 2026): disciplines, the daily timetable, opening hours, phones, email, address, Instagram, head coach Luis Lusha, the two articles and the 26 September 2026 event.
+
+## Still to replace before launch
+
+| Item | Status |
+| --- | --- |
+| Exterior, interior, boxing, kickboxing photos | AI-generated art direction, exported only as 596px previews and upscaled. Export the full-size originals from the Canva design, or replace them with real photos of the academy, then run `scripts/grade-elevate.py` |
+| Taekwondo photo | Interim image (belt tie). Replace with a Taekwondo dobok photo |
+| Personal training photo | Interim image (hands guiding a fist). Replace with a coach session photo |
+| Coach portraits | None yet ("Photo coming soon" plates) |
+| Taekwondo coach | Placeholder card; the client site lists no Taekwondo coach |
+| Taekwondo belt order | Placeholder (a common WT coloured-belt order); confirm the academy's grading sequence. Set `beltsArePlaceholder` to `false` once confirmed |
+| Logo | Interim wordmark in `src/components/elevate/ElevateLogo.tsx` and `src/app/icon.svg`. Replace with the client's logo |
+
+## Grading photos
 
 ```bash
-python scripts/grade-photos.py . path/to/original-photos
+python scripts/grade-elevate.py public/images/elevate <source.png> <name> [width] [contrast] [exposure] [red_keep]
 ```
 
-It needs Python with Pillow and NumPy, and writes progressive JPEGs to `public/images`.
-
-Replacement priority, from most to least visibly artificial:
-
-1. `adult.jpg` (Adult Karate panel). The sparring pair still reads as illustrated at full-screen size.
-2. `group-bow.jpg` and `fist.jpg` (gallery).
-3. `junior.jpg` (Junior Warriors panel).
-4. `mentor.jpg`, a hands-only stand-in for the second instructor's portrait.
-5. `little.jpg` (Little Ninjas). The child is shown from behind on purpose. Swap in a real class photo once you have parental consent.
-
-`hero.jpg`, `sensei-1.jpg`, `dojo.jpg` and `philosophy.jpg` hold up well. Each program can set `imagePosition` (a CSS `object-position` value) to control the crop.
+This produces a monochrome duotone grade. With `red_keep` above 0, glove and wrap reds are kept and pulled toward the brand red. It needs Python with Pillow and NumPy.
 
 ## Motion and accessibility
 
-- All animation sits behind `prefers-reduced-motion: no-preference`. Visitors who ask for reduced motion get static content, no smooth scrolling, and a static belt grid in place of the pinned sequence.
-- The Belt Journey (`src/components/sections/BeltJourney.tsx`) is one pinned, scrubbed sequence. A single SVG belt (`src/components/Belt.tsx`) changes colour through the `belts` list in `site.ts`, so adding, removing or reordering belts updates the sequence, the progress bar and the static fallback.
-- Smooth scrolling (Lenis) is driven by GSAP's ticker, so ScrollTrigger stays in sync with it. Every animation is scoped with `useGSAP` and `gsap.matchMedia`, which revert it on unmount.
+- All animation sits behind `prefers-reduced-motion: no-preference`, using `gsap.matchMedia` and `useGSAP` so it reverts on unmount.
+- The fixed "Skip intro" button jumps past the pin to the schedule. A "Skip to schedule" link is the first focusable element.
+- Lenis smooth scrolling runs on GSAP's ticker, so ScrollTrigger stays in sync with it.

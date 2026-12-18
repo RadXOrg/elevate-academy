@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
-import { Logo } from "./Logo";
+import { ElevateLogo } from "./elevate/ElevateLogo";
 import { useLenis } from "./SmoothScroll";
-import { nav, contact } from "@/content/site";
+import { nav, contact } from "@/content/elevate";
 import { gsap, useGSAP, MQ } from "@/lib/gsap";
 
 export function Nav() {
@@ -103,8 +103,8 @@ export function Nav() {
           aria-label="Primary"
           className="mx-auto flex h-[72px] max-w-[1840px] items-center justify-between px-5 md:h-[84px] md:px-10"
         >
-          <a href="#top" aria-label="KAIRO DOJO — back to top" className="relative z-[60] text-paper">
-            <Logo />
+          <a href="#top" aria-label="Elevate Academy — back to top" className="relative z-[60] text-paper">
+            <ElevateLogo />
           </a>
 
           <ul className="hidden items-center gap-10 xl:flex">
@@ -134,7 +134,7 @@ export function Nav() {
 
           <div className="flex items-center gap-3">
             <a href="#book" className="btn btn-red hidden !py-3.5 sm:inline-flex">
-              Join Now
+              Free class
               <ArrowUpRight size={14} aria-hidden />
             </a>
             <button
@@ -191,13 +191,13 @@ export function Nav() {
         </ul>
         <div data-menu-foot className="relative flex flex-col gap-6 border-t border-white/10 pt-6 sm:flex-row sm:items-end sm:justify-between">
           <a href="#book" onClick={() => setOpen(false)} className="btn btn-red self-start">
-            Join Now <ArrowUpRight size={14} aria-hidden />
+            Book your free class <ArrowUpRight size={14} aria-hidden />
           </a>
           <div className="text-sm text-paper/60">
-            <a href={`mailto:${contact.email}`} className="u-link block text-paper">
-              {contact.email}
+            <a href={contact.phoneHref} className="u-link block text-paper">
+              {contact.phone}
             </a>
-            <span className="mt-1 block">Strength begins within.</span>
+            <span className="mt-1 block">{contact.address}</span>
           </div>
         </div>
       </div>

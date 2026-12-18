@@ -237,6 +237,103 @@ p {
   writing-mode: vertical-rl;
 }
 
+/* ============ ELEVATE · Enter the Arena ============ */
+/* A 16:9 box that always covers the viewport, like object-fit: cover.
+   Every layer of the entrance lives in this box so photo, doorway and doors stay aligned. */
+.arena-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100vw, 177.78vh);
+  height: max(100vh, 56.25vw);
+  translate: -50% -50%;
+}
+/* Mobile browsers resize vh with the URL bar: use the small viewport so nothing jumps */
+@supports (height: 100svh) {
+  .arena-box {
+    width: max(100vw, 177.78svh);
+    height: max(100svh, 56.25vw);
+  }
+}
+/* Doorway, measured on exterior.jpg (percent of the frame) */
+.arena-box {
+  --door-l: 38.28%;
+  --door-t: 21.4%;
+  --door-w: 23.49%;
+  --door-h: 48.32%;
+}
+/* The facade with the doorway cut out, so the interior shows through */
+.arena-facade {
+  -webkit-mask:
+    linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat,
+    linear-gradient(#000 0 0) 50.03% 41.41% / var(--door-w) var(--door-h) no-repeat;
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat exclude,
+    linear-gradient(#000 0 0) 50.03% 41.41% / var(--door-w) var(--door-h) no-repeat;
+}
+.arena-doorway {
+  position: absolute;
+  left: var(--door-l);
+  top: var(--door-t);
+  width: var(--door-w);
+  height: var(--door-h);
+  perspective: calc(max(100vw, 177.78vh) * 0.75);
+  perspective-origin: 50% 55%;
+  transform-style: preserve-3d;
+}
+.arena-leaf {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.arena-leaf-l { left: 0; transform-origin: 0% 50%; }
+.arena-leaf-r { right: 0; transform-origin: 100% 50%; }
+/* Each leaf shows its own slice of the photo: the box is (100 / leafWidth) wide */
+.arena-leaf-tex {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.arena-leaf-tex > img {
+  position: absolute;
+  max-width: none;
+  width: 851.4%;   /* 100 / 11.745 */
+  height: 206.95%; /* 100 / 48.32 */
+  top: -44.29%;    /* 21.4 / 48.32 */
+}
+.arena-leaf-l .arena-leaf-tex > img { left: -325.93%; } /* 38.28 / 11.745 */
+.arena-leaf-r .arena-leaf-tex > img { left: -425.93%; } /* 50.025 / 11.745 */
+/* Door thickness: a narrow face on the free edge, folded back 90° */
+.arena-edge {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 7%;
+  background: linear-gradient(90deg, #050506, #2a2a2e 45%, #0d0d0f);
+}
+.arena-leaf-l .arena-edge { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
+.arena-leaf-r .arena-edge { left: 0; transform-origin: 0% 50%; transform: rotateY(90deg); }
+
+/* Which discipline presentation is live:
+   cinematic layers on large screens with motion, a stacked list everywhere else. */
+.arena-cine { display: none; }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .arena-cine { display: block; }
+  .arena-list { display: none; }
+}
+.motion .rm-only { display: none; }
+html:not(.motion) .motion-only { display: none; }
+.motion [data-arena-welcome] > span > span,
+.motion [data-welcome-sub],
+.motion [data-disc-text] {
+  visibility: hidden;
+}
+
 @keyframes scroll-cue {
   0% { transform: translateY(-100%); }
   60%, 100% { transform: translateY(220%); }
