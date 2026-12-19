@@ -24,17 +24,44 @@ export function registerScrollTarget(hash: string, getY: () => number | null) {
   };
 }
 
+/**
+ * Re-aims at a section once the page has settled under it. The sections above use
+ * content-visibility:auto with a placeholder height; one that renders during or after the
+ * jump swaps the placeholder for its real height. Chromium and Firefox keep the target in
+ * place (scroll anchoring); WebKit has no scroll anchoring, so the target drifts (V1.2/V1.3:
+ * /#coaches landed 36px short on desktop, ~680px on phones). At most two corrections, and
+ * none once the visitor is scrolling.
+ */
+function settleOn(target: HTMLElement, lenis: Lenis | null, tries = 2) {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (tries <= 0 || lenis?.isScrolling) return;
+      if (Math.abs(target.getBoundingClientRect().top) <= 1) return;
+      if (lenis) lenis.scrollTo(target, { immediate: true, force: true });
+      else target.scrollIntoView();
+      window.setTimeout(() => settleOn(target, lenis, tries - 1), 250);
+    }),
+  );
+}
+
 /** Scrolls to an in-page anchor through Lenis when active, natively otherwise. */
 export function scrollToHash(hash: string, lenis: Lenis | null, immediate = false) {
   const override = scrollTargets.get(hash)?.();
   const target = hash === "#top" ? 0 : override ?? document.querySelector<HTMLElement>(hash);
   if (target === null) return;
   if (lenis) {
-    lenis.scrollTo(target, immediate ? { immediate: true, force: true } : { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4) });
+    const settle = typeof target === "number" ? undefined : () => settleOn(target, lenis);
+    lenis.scrollTo(
+      target,
+      immediate
+        ? { immediate: true, force: true, onComplete: settle }
+        : { duration: 1.6, easing: (t) => 1 - Math.pow(1 - t, 4), onComplete: settle },
+    );
   } else if (typeof target === "number") {
     window.scrollTo({ top: target });
   } else {
     target.scrollIntoView();
+    settleOn(target, null);
   }
   const el = document.querySelector<HTMLElement>(hash);
   if (el && typeof target === "number" && hash !== "#top") {

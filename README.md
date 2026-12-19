@@ -16,15 +16,17 @@ npm run build && npm start
 
 | Layer | Where |
 | --- | --- |
-| Pinned entrance and the four disciplines (desktop) | `src/components/arena/Arena.tsx` |
-| Disciplines as normal-scroll chapters (mobile, tablet, reduced motion) | `src/components/arena/DisciplinesList.tsx` |
+| Pinned entrance, the four disciplines and the final reveal (every size, with motion) | `src/components/arena/Arena.tsx` |
+| Disciplines as normal-scroll chapters (reduced motion, no JavaScript) | `src/components/arena/DisciplinesList.tsx` |
 | Door geometry, masks, 3D leaves | "ELEVATE · Enter the Arena" block in `src/app/globals.css` |
 | Schedule, levels, coaches, journal, final call, footer | `src/components/elevate/*` |
 | All business content (contact, timetable, coaches, articles, belts) | `src/content/elevate.ts` |
 
 The doors are a hybrid 2.5D effect. The exterior photograph has its doorway cut out with a CSS mask, and two CSS 3D planes, textured with their own slice of the same photograph, swing on hinges at the outer jambs. The interior photograph sits on a separate far layer. The camera push scales the near facade much faster than the room, which gives the parallax of walking through. No WebGL, video or frame sequence is needed.
 
-Desktop (1024px and wider): one pin of about 10 screen heights, scrubbed, with no snapping. Below 1024px: a short entrance pin of about 3.2 screen heights, then normal scrolling. With `prefers-reduced-motion: reduce` nothing is pinned or animated; the entrance is a still frame with an "Enter" link.
+V1.3 keeps the camera moving through one gym after the doors: into the ring (Boxing), a lateral truck along the wall with a foreground column passing the lens (Kickboxing, then Taekwondo), a push through a doorway into a smaller room (Personal Training), and a pull back to the whole room ("FOUR PATHS. ONE ACADEMY."), after which the pin releases. Every size shares one timeline and one set of beats (`STAGE_AT` in `Arena.tsx`).
+
+Desktop (1024px and wider): one pin of 10 screen heights, scrubbed, with no snapping; the camera travels a full frame between stations. Below 1024px: a pin of 8 screen heights on the same beats, with a quarter of the lateral travel and cross-fades, so subjects stay in the narrow frame. With `prefers-reduced-motion: reduce` nothing is pinned or animated; the entrance is a still frame with an "Enter" link and the disciplines follow as a list.
 
 If you replace the exterior photo, re-measure the doorway and update `--door-l`, `--door-t`, `--door-w`, `--door-h` and the mask position in `globals.css`.
 

@@ -6,7 +6,8 @@ import { disciplines } from "@/content/elevate";
 /**
  * The disciplines for phones, tablets and reduced-motion visitors: normal scrolling,
  * no pin. Each discipline is a full-height chapter with a light parallax and a reveal.
- * Hidden on large screens with motion, where the cinematic layers in <Arena/> take over.
+ * Hidden whenever motion is allowed (V1.3), where the cinematic layers in <Arena/> take over
+ * at every screen size. It remains the reduced-motion and no-JavaScript presentation.
  */
 export function DisciplinesList() {
   return (
@@ -21,7 +22,7 @@ export function DisciplinesList() {
           Where discipline meets ambition
         </p>
         <h2 id="disciplines-title" className="font-display text-[clamp(2rem,7vw,5rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.04em]">
-          Four ways to train.
+          Four paths. One academy.
         </h2>
       </header>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { gsap, ScrollTrigger, useGSAP, MQ } from "@/lib/gsap";
 import { getLenis, registerScrollTarget, scrollToHash } from "@/components/SmoothScroll";
@@ -15,17 +15,22 @@ import { brand, disciplines, images } from "@/content/elevate";
  * textured with their own slice of the same photo, so the closed state is pixel-identical.
  * Behind the doorway sits the interior photo on its own layer. A camera push scales the
  * facade much faster than the interior (parallax by distance), so walking through the
- * door feels physical. From there the same timeline pushes into the ring and hands over
- * to the four disciplines, each with its own transition.
+ * door feels physical. From there the same timeline pushes into the ring and keeps the
+ * camera moving through one gym (V1.3): a lateral truck to kickboxing, on to taekwondo,
+ * a push through a doorway into personal training, and a pull back to the whole room.
  *
- * Desktop (≥1024px): the full sequence is pinned.
- * Mobile: only the entrance is pinned (short); disciplines follow as normal sections.
- * Reduced motion: no pin, static entrance, everything readable.
+ * Every layout with motion pins the full sequence on the same beats (STAGE_AT).
+ * Desktop (≥1024px) travels a full frame between stations; phones and tablets travel
+ * less and cross-fade, with a shorter pin.
+ * Reduced motion: no pin, static entrance, the disciplines as a normal list (DisciplinesList).
  */
 
-const SCENES = ["Arrive", "Enter", "Boxing", "Kickboxing", "Taekwondo", "Personal"];
+const SCENES = ["Arrive", "Enter", "Boxing", "Kickboxing", "Taekwondo", "Personal", "Academy"];
+/** Where each scene starts on the shared timeline (progress rail; keep in step with the beats). */
+const STAGE_AT = [0, 3.9, 6.5, 8.95, 11.15, 13.5, 15.7];
 const INTRO = ["EVERY JOURNEY STARTS", "WITH ONE STEP."];
 const WELCOME = ["WELCOME TO", "ELEVATE."];
+const FINAL = ["FOUR PATHS.", "ONE ACADEMY."];
 // The arena box is 16:9 and covers the viewport, so on tall screens it is wider than 100vw.
 // Phones get a middle size (~1200w): sharper than a 100vw pick, without the full 1920w download.
 const ARENA_SIZES = "(max-aspect-ratio: 16/9) and (max-width: 767px) 80vh, (max-aspect-ratio: 16/9) 177.78vh, 100vw";
@@ -39,7 +44,6 @@ export function Arena() {
   const stRef = useRef<ScrollTrigger | null>(null);
   const sceneRef = useRef(0);
   const armedRef = useRef(false);
-  const stageAt = useRef<number[]>([]);
 
   useGSAP(
     () => {
@@ -67,7 +71,7 @@ export function Arena() {
         const st = ScrollTrigger.create({
           trigger: root.current,
           start: "top top",
-          end: () => `+=${window.innerHeight * (desktop ? 9 : 3.2)}`,
+          end: () => `+=${window.innerHeight * (desktop ? 10 : 8)}`,
           pin: true,
           anticipatePin: 1,
         });
@@ -79,7 +83,7 @@ export function Arena() {
           .fromTo(q("[data-ambient]"), { opacity: 0 }, { opacity: 1, duration: 2.2, ease: "power2.out" }, 0)
           .fromTo(q("[data-intro-zoom]"), { scale: 1.06 }, { scale: 1, duration: 2.6, ease: "power3.out" }, 0)
           .fromTo(
-            q("[data-intro] > span > span"),
+            q("[data-intro] [data-intro-out] > span"),
             { y: 0, yPercent: 110 },
             { yPercent: 0, duration: 1.2, stagger: 0.1, ease: "expo.out" },
             0.5,
@@ -92,15 +96,24 @@ export function Arena() {
         // so it is built in the next task rather than inside React's hydration commit.
         let unregister = () => {};
         const build = window.setTimeout(() => ctx.add(() => {
-                  gsap.set(interior, { scale: 0.62, yPercent: -4.5 });
+          gsap.set(interior, { scale: 0.62, yPercent: -4.5 });
           gsap.set(q("[data-welcome-sub]"), { autoAlpha: 0, y: 16 });
-          gsap.set(q("[data-arena-welcome] > span > span"), { y: 0, yPercent: 110, visibility: "visible" });
+          gsap.set(q("[data-arena-welcome] > span > span, [data-final] > span > span"), { y: 0, yPercent: 110, visibility: "visible" });
 
-          const tl = gsap.timeline({ defaults: { ease: "none" } });
+          // immediateRender: false — no fromTo writes (and then reads back) its start state while
+          // the timeline is built. Built eagerly, the V1.3 sequence cost ~1.2s of forced style and
+          // layout in one task on a throttled phone. Every tween initialises when the playhead
+          // first reaches it, like the .to() tweens; each layer and line is switched on at the
+          // same instant as its first tween (never just before it), so no frame can show an
+          // element in its CSS state.
+          const tl = gsap.timeline({ defaults: { ease: "none", immediateRender: false } });
 
           // Arrive → the headline steps aside as the visitor starts to scroll
-          tl.to(q("[data-intro] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 0.15)
-            .to(q("[data-intro-meta], [data-cue]"), { autoAlpha: 0, duration: 0.4 }, 0.15)
+          // (The scroll exit moves wrapper elements, never the ones the load intro animates: a
+          // visitor who scrolls before the intro has finished would otherwise have the intro
+          // write its end state over the scrubbed one, leaving the headline over every scene.)
+          tl.to(q("[data-intro-out]"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 0.15)
+            .to(q("[data-intro-meta-out], [data-cue-out]"), { autoAlpha: 0, duration: 0.4 }, 0.15)
 
             // Doors. First they unlatch: a few degrees, and a blade of light appears in the seam.
             // Then the weight takes over and they swing inward on their hinges. They stop short
@@ -133,65 +146,106 @@ export function Arena() {
             .to(q("[data-welcome-sub]"), { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" }, 4.3)
             .to(interior, { scale: 1.2, duration: 1.5 }, 4.1);
 
-          let end = 5.6;
+          // ---- V1.3: inside → four disciplines → the academy. One timeline and one set of beats
+          // (see STAGE_AT) for every layout; only the camera's travel differs. Desktop trucks a
+          // full frame sideways between stations; phones and tablets move a quarter of that and
+          // cross-fade, so the subject never leaves the narrow frame.
+          const A = desktop
+            ? { ringScale: 1.75, ringY: -16, truck: 100, inner: 8, dip: 0.94, wide: 1.12, fade: false }
+            : { ringScale: 1.5, ringY: -8, truck: 26, inner: 4, dip: 0.97, wide: 1.06, fade: true };
+          const layer = (k: string) => q(`[data-disc='${k}']`)[0];
+          const plate = (k: string) => q(`[data-disc='${k}'] [data-plate]`)[0];
+          const img = (k: string) => q(`[data-disc='${k}'] [data-img]`)[0];
+          const shade = q("[data-interior-shade]")[0];
+          const cam = q("[data-cam]")[0];
 
+          tl.to(q("[data-arena-welcome] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 5.1)
+            .to(q("[data-welcome-sub]"), { autoAlpha: 0, duration: 0.4 }, 5.1)
+            .to(shade, { opacity: 0, duration: 0.5 }, 5.1);
+
+          // 01 Boxing: the camera walks toward the ring, the house lights drop, and (desktop)
+          // a spotlight opens from the rig onto the fighter. Unchanged from V1.2 on desktop.
+          tl.to(interior, { scale: A.ringScale, yPercent: A.ringY, duration: 1.3, ease: "power2.in" }, 5.3)
+            .to(shade, { opacity: 0.94, duration: 0.45, ease: "power2.in" }, 6.0)
+            .set(layer("boxing"), { autoAlpha: 1, contentVisibility: "visible" }, 6.4)
+            .fromTo(img("boxing"), { scale: 1.22 }, { scale: 1.03, duration: 1.9, ease: "power2.out" }, 6.4)
+            .to(interior, { autoAlpha: 0, duration: 0.1 }, 7.4);
           if (desktop) {
-            tl.to(q("[data-arena-welcome] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 5.1)
-              .to(q("[data-welcome-sub]"), { autoAlpha: 0, duration: 0.4 }, 5.1)
-              .to(q("[data-interior-shade]"), { opacity: 0, duration: 0.5 }, 5.1);
-
-            // Boxing: the camera walks toward the ring, the house lights drop,
-            // and a spotlight opens from the rig onto the fighter.
-            const boxing = q("[data-disc='boxing']")[0];
-            tl.to(interior, { scale: 1.75, yPercent: -16, duration: 1.3, ease: "power2.in" }, 5.3)
-              .to(q("[data-interior-shade]"), { opacity: 0.94, duration: 0.45, ease: "power2.in" }, 6.0)
-              .set(boxing, { autoAlpha: 1 }, 6.39)
-              .fromTo(boxing, { "--bs": "-16%" }, { "--bs": "105%", duration: 1.0, ease: "power2.inOut" }, 6.4)
+            tl.fromTo(layer("boxing"), { "--bs": "-16%" }, { "--bs": "105%", duration: 1.0, ease: "power2.inOut" }, 6.4)
               .fromTo(q("[data-flash]"), { opacity: 0 }, { opacity: 0.55, duration: 0.25, ease: "power2.in" }, 6.35)
-              .to(q("[data-flash]"), { opacity: 0, duration: 0.8, ease: "power2.out" }, 6.6)
-              .fromTo(q("[data-disc='boxing'] [data-img]"), { scale: 1.22 }, { scale: 1.04, duration: 1.4, ease: "power2.out" }, 6.4)
-              .to(interior, { autoAlpha: 0, duration: 0.1 }, 7.4)
-              .to(q("[data-disc='boxing'] [data-img]"), { scale: 1.03, xPercent: -1.5, duration: 1.2 }, 7.8);
-            textIn("boxing", 6.95);
+              .to(q("[data-flash]"), { opacity: 0, duration: 0.8, ease: "power2.out" }, 6.6);
+          } else {
+            tl.fromTo(plate("boxing"), { opacity: 0 }, { opacity: 1, duration: 0.7, ease: "power1.inOut" }, 6.35);
+          }
+          textIn("boxing", 6.95);
 
-            // Kickboxing: a feathered sweep along the line of the kick (her leg rises to the
-            // left), carrying a faint light streak; the boxer is pushed out the other way.
-            textOut("boxing", 8.3);
-            tl.set(q("[data-disc='kickboxing']"), { autoAlpha: 1 }, 8.39)
-              .fromTo(q("[data-disc='kickboxing']"), { "--kw": "-15%" }, { "--kw": "115%", duration: 1.15, ease: "power2.inOut" }, 8.4)
-              .fromTo(q("[data-disc='kickboxing'] [data-img]"), { xPercent: 5, scale: 1.1 }, { xPercent: 0, scale: 1.02, duration: 1.5, ease: "power2.out" }, 8.4)
-              .to(q("[data-disc='boxing'] [data-img]"), { xPercent: -8, duration: 1.15, ease: "power2.inOut" }, 8.4)
-              .to(q("[data-disc='kickboxing'] [data-img]"), { scale: 1, xPercent: -1.5, duration: 1.0 }, 9.9);
-            textIn("kickboxing", 9.15);
+          // 02 Kickboxing: the camera trucks left along the gym wall to the bag area.
+          textOut("boxing", 8.2);
+          truck("boxing", "kickboxing", 8.35, "1");
+          tl.fromTo(img("kickboxing"), { scale: 1.1 }, { scale: 1.02, duration: 2.1, ease: "power2.out" }, 8.35);
+          textIn("kickboxing", 9.15);
 
-            // Taekwondo: the old scene clears to black first, then the frame opens
-            // from its centre line like a curtain. Nothing floats over the previous photo.
-            textOut("kickboxing", 10.5);
-            tl.set(q("[data-disc='taekwondo']"), { autoAlpha: 1 }, 10.74).fromTo(
-              q("[data-disc='taekwondo']"),
-              { clipPath: "inset(50% 0% 50% 0%)" },
-              { clipPath: "inset(0% 0% 0% 0%)", duration: 0.75, ease: "expo.inOut" },
-              10.75,
+          // 03 Taekwondo: the camera keeps travelling the same way, to the mats.
+          textOut("kickboxing", 10.4);
+          truck("kickboxing", "taekwondo", 10.55, "2");
+          tl.fromTo(img("taekwondo"), { scale: 1.15 }, { scale: 1.03, duration: 2.3, ease: "power2.out" }, 10.55);
+          textIn("taekwondo", 11.35);
+
+          // 04 Personal training: the camera stops travelling and pushes forward, past the mats
+          // and through a doorway into a smaller room. It echoes the entrance.
+          textOut("taekwondo", 12.75);
+          tl.to(plate("taekwondo"), { scale: 1.35, autoAlpha: 0, duration: 0.75, ease: "power2.in" }, 12.9)
+            .set(layer("personal"), { autoAlpha: 1, contentVisibility: "visible" }, 13.3)
+            .fromTo(
+              plate("personal"),
+              { clipPath: "inset(16% 40% 16% 40%)", scale: 0.92 },
+              { clipPath: "inset(0% 0% 0% 0%)", scale: 1, duration: 0.95, ease: "power3.inOut" },
+              13.3,
             )
-              .fromTo(q("[data-disc='taekwondo'] [data-frame]"), { clipPath: "inset(50% 0% 50% 0%)", scale: 0.96 }, { clipPath: "inset(0% 0% 0% 0%)", scale: 1, duration: 1.0, ease: "expo.inOut" }, 11.15)
-              .fromTo(q("[data-disc='taekwondo'] [data-img]"), { scale: 1.18 }, { scale: 1.03, duration: 2.2, ease: "power2.out" }, 11.15);
-            textIn("taekwondo", 11.75);
+            .fromTo(img("personal"), { scale: 1.3 }, { scale: 1.04, duration: 1.9, ease: "power2.out" }, 13.3)
+            .set(layer("taekwondo"), { autoAlpha: 0 }, 13.66);
+          textIn("personal", 13.95);
 
-            // Personal training: the taekwondo frame shutters upward and clears,
-            // then the next frame rises in the same direction. One image at a time.
-            textOut("taekwondo", 13.0);
-            tl.to(q("[data-disc='taekwondo'] [data-frame]"), { clipPath: "inset(0% 0% 100% 0%)", duration: 0.6, ease: "power3.in" }, 13.1)
-              .set(q("[data-disc='personal']"), { autoAlpha: 1 }, 13.72)
-              .fromTo(q("[data-disc='personal'] [data-frame]"), { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power3.out" }, 13.75)
-              .fromTo(q("[data-disc='personal'] [data-img]"), { scale: 1.45 }, { scale: 1.03, duration: 1.6, ease: "power3.out" }, 13.75);
-            textIn("personal", 14.3);
-            tl.to({}, { duration: 1.0 }, 14.9);
-            end = tl.duration();
+          // Final: the camera pulls back out to the whole room. Four paths, one academy.
+          textOut("personal", 15.1);
+          tl.to(plate("personal"), { scale: 0.8, autoAlpha: 0, duration: 0.8, ease: "power2.in" }, 15.25)
+            // then the whole layer (its ghost "04" outlived the photo into the final frame)
+            .to(layer("personal"), { autoAlpha: 0, duration: 0.3 }, 15.9)
+            .to(interior, { autoAlpha: 1, duration: 0.5 }, 15.45)
+            .to(interior, { scale: A.wide, yPercent: 0, duration: 1.6, ease: "power2.out" }, 15.45)
+            .to(shade, { opacity: 0.62, duration: 0.8 }, 15.45)
+            .to(q("[data-final] > span > span"), { yPercent: 0, stagger: 0.08, duration: 0.8, ease: "expo.out" }, 16.05)
+            .fromTo(q("[data-final-sub]"), { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" }, 16.4)
+            .to({}, { duration: 1.0 }, 16.9);
+
+          /**
+           * A lateral camera move between two stations. The camera moves left, so the scene
+           * slides right. Depth comes from parallax: the photo inside each plate lags (far),
+           * a concrete column sweeps across faster than the plates (near) and hides the seam,
+           * and the camera eases back a touch mid-move. Nothing here depends on the viewport size.
+           */
+          function truck(from: string, to: string, at: number, pillar: string) {
+            const d = 1.3;
+            const fade = A.fade ? { autoAlpha: 0 } : {};
+            tl.set(layer(to), { autoAlpha: 1, contentVisibility: "visible" }, at)
+              .fromTo(plate(to), { xPercent: -A.truck, ...fade }, { xPercent: 0, autoAlpha: 1, duration: d, ease: "power2.inOut" }, at)
+              .to(plate(from), { xPercent: A.truck, ...fade, duration: d, ease: "power2.inOut" }, at)
+              .fromTo(img(to), { xPercent: A.inner }, { xPercent: 0, duration: d, ease: "power2.out" }, at)
+              .to(img(from), { xPercent: -A.inner, duration: d, ease: "power2.inOut" }, at)
+              .fromTo(
+                q(`[data-pillar='${pillar}']`),
+                { xPercent: -75, autoAlpha: 1 },
+                { xPercent: 75, autoAlpha: 1, duration: d * 0.9, ease: "power1.inOut" },
+                at + d * 0.05,
+              )
+              .to(cam, { scale: A.dip, duration: d / 2, ease: "sine.out" }, at)
+              .to(cam, { scale: 1, duration: d / 2, ease: "sine.in" }, at + d / 2)
+              .set(layer(from), { autoAlpha: 0 }, at + d);
           }
 
           function textIn(key: string, at: number) {
             const base = `[data-disc-text='${key}']`;
-            tl.set(q(base), { visibility: "visible" }, at - 0.01)
+            tl.set(q(base), { visibility: "visible" }, at)
               .fromTo(q(`${base} [data-l] > span`), { y: 0, yPercent: 110 }, { yPercent: 0, stagger: 0.07, duration: 0.8, ease: "expo.out" }, at)
               .fromTo(q(`${base} [data-f]`), { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, stagger: 0.06, duration: 0.6, ease: "power2.out" }, at + 0.2);
           }
@@ -201,8 +255,6 @@ export function Arena() {
               .to(q(`${base} [data-f]`), { autoAlpha: 0, duration: 0.35 }, at);
           }
 
-          // Scene boundaries for the progress rail and the Disciplines anchor
-          stageAt.current = desktop ? [0, 3.9, 6.5, 8.6, 10.9, 13.8] : [0, 3.9];
           const total = tl.duration();
 
           ScrollTrigger.create({
@@ -218,7 +270,7 @@ export function Arena() {
               }
               const t = self.progress * total;
               let s = 0;
-              stageAt.current.forEach((at, i) => {
+              STAGE_AT.forEach((at, i) => {
                 if (t >= at - 0.2) s = i;
               });
               if (s !== sceneRef.current) {
@@ -228,10 +280,8 @@ export function Arena() {
             },
           });
 
-          // "Disciplines" in the nav lands on the boxing beat on desktop
-          unregister = desktop
-            ? registerScrollTarget("#disciplines", () => st.start + (st.end - st.start) * (7.2 / end))
-            : () => {};
+          // "Disciplines" in the nav lands on the boxing beat (every layout now has it in the pin)
+          unregister = registerScrollTarget("#disciplines", () => st.start + (st.end - st.start) * (7.2 / total));
         }), 0);
 
         return () => {
@@ -349,41 +399,54 @@ export function Arena() {
         style={{ background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(11,11,13,.75))" }}
       />
 
-      {/* ---------- Disciplines (desktop cinematic layers) ---------- */}
+      {/* ---------- Disciplines: stations of one gym, seen by one camera ---------- */}
       <div className="arena-cine">
-        <div aria-hidden data-flash className="pointer-events-none absolute inset-0 z-[5] opacity-0 mix-blend-screen" style={{ background: "radial-gradient(45% 60% at 52% 0%, rgba(255,255,255,.9), transparent 70%)" }} />
-        {disciplines.map((d) => (
-          <DisciplineLayer key={d.key} d={d} armed={armed} />
+        <div data-cam className="absolute inset-0 will-change-transform">
+          {disciplines.map((d) => (
+            <DisciplineLayer key={d.key} d={d} armed={armed} />
+          ))}
+        </div>
+        {/* foreground columns that pass the lens during the lateral moves */}
+        {(["1", "2"] as const).map((n) => (
+          <div key={n} aria-hidden data-pillar={n} className="arena-pillar-track">
+            <div className="arena-pillar" />
+          </div>
         ))}
+        <div aria-hidden data-flash className="pointer-events-none absolute inset-0 z-[5] opacity-0 mix-blend-screen" style={{ background: "radial-gradient(45% 60% at 52% 0%, rgba(255,255,255,.9), transparent 70%)" }} />
       </div>
 
       {/* ---------- Copy ---------- */}
       <div className="pointer-events-none absolute inset-0 z-10 mx-auto max-w-[1840px] px-5 md:px-10">
         {/* Scene 01 */}
         <div className="absolute inset-x-5 bottom-24 md:inset-x-10 md:bottom-16">
-          <p data-intro-meta className="mb-5 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.32em] text-paper/70">
-            <span className="text-blood">{brand.name}</span>
-            <span className="h-px w-10 bg-paper/30" />
-            {brand.city}
-          </p>
+          <div data-intro-meta-out>
+            <p data-intro-meta className="mb-5 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.32em] text-paper/70">
+              <span className="text-blood">{brand.name}</span>
+              <span className="h-px w-10 bg-paper/30" />
+              {brand.city}
+            </p>
+          </div>
           <h1
             data-intro
             className="font-display text-[clamp(2.1rem,5.2vw,6.6rem)] font-extrabold uppercase leading-[0.92] tracking-[-0.035em]"
           >
             {INTRO.map((line) => (
               <span key={line} className="line-mask">
-                <span>{line} </span>
+                <span data-intro-out>
+                  <span className="block">{line} </span>
+                </span>
               </span>
             ))}
           </h1>
         </div>
 
-        <div data-cue className="motion-only absolute right-5 top-24 flex items-center gap-3 md:right-10 lg:bottom-16 lg:top-auto">
-
-          <span className="text-[11px] font-medium uppercase tracking-[0.32em] text-paper/80">Scroll to enter</span>
-          <span className="relative block h-10 w-px overflow-hidden bg-paper/20">
-            <span className="scroll-cue absolute inset-x-0 top-0 h-1/2 bg-blood" />
-          </span>
+        <div data-cue-out className="motion-only absolute right-5 top-24 md:right-10 lg:bottom-16 lg:top-auto">
+          <div data-cue className="flex items-center gap-3">
+            <span className="text-[11px] font-medium uppercase tracking-[0.32em] text-paper/80">Scroll to enter</span>
+            <span className="relative block h-10 w-px overflow-hidden bg-paper/20">
+              <span className="scroll-cue absolute inset-x-0 top-0 h-1/2 bg-blood" />
+            </span>
+          </div>
         </div>
 
         {/* Scene 02 */}
@@ -402,6 +465,36 @@ export function Arena() {
             <p data-welcome-sub className="mt-6 text-[12px] font-medium uppercase tracking-[0.42em] text-paper/80 md:text-sm">
               Where discipline meets ambition.
             </p>
+          </div>
+        </div>
+
+        {/* Final reveal */}
+        <div className="motion-only absolute inset-0 grid place-items-center px-5 text-center">
+          <div>
+            <h2
+              data-final
+              className="font-display text-[clamp(1.9rem,9vw,8rem)] font-extrabold uppercase leading-[0.88] tracking-[-0.04em] lg:text-[clamp(2.4rem,6.6vw,8rem)]"
+            >
+              {FINAL.map((line) => (
+                <span key={line} className="line-mask">
+                  <span>
+                    {line.replace(/\.$/, "")}
+                    <span className="text-blood">.</span>{" "}
+                  </span>
+                </span>
+              ))}
+            </h2>
+            <ul
+              data-final-sub
+              className="mx-auto mt-7 flex max-w-[22rem] flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] font-medium uppercase tracking-[0.32em] text-paper/75 md:max-w-none md:text-xs"
+            >
+              {disciplines.map((d) => (
+                <li key={d.key} className="flex items-center gap-2">
+                  <span className="text-blood">{d.index}</span>
+                  {d.name}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>
@@ -462,51 +555,71 @@ function twoLines(text: string) {
   return best;
 }
 
+/**
+ * One station of the gym. The layer is the visibility switch, the plate is what the camera
+ * moves (the lateral trucks and the doorway), the frame places the photo, and the inner
+ * [data-img] carries the slow push and the parallax lag.
+ *
+ * Desktop: boxing and kickboxing fill the frame; the two portrait photos stand full height
+ * in the dark, feathered into it like a pool of light, never as a card.
+ * Phones and tablets: every photo fills the top of the screen and fades into the copy below.
+ */
 function DisciplineLayer({ d, armed }: { d: (typeof disciplines)[number]; armed: boolean }) {
-  const framed = d.key === "taekwondo" || d.key === "personal";
-  const right = d.key === "personal"; // copy sits right of the photo
-  const img = armed ? (
-    <Image src={d.image} alt={d.imageAlt} fill sizes={framed ? "36vw" : "100vw"} className="object-cover" style={{ objectPosition: d.focus }} />
-  ) : null;
+  const portrait = d.key === "taekwondo" || d.key === "personal";
+  const right = d.key === "personal"; // copy sits right of the photo on desktop
+  const frame = portrait
+    ? `lg:inset-x-auto lg:h-full lg:aspect-[1200/1593] ${right ? "lg:left-[5vw]" : "lg:right-[5vw]"}`
+    : "lg:h-full";
 
   return (
-    <div
-      data-disc={d.key}
-      className={`invisible absolute inset-0 overflow-hidden bg-ink opacity-0 ${
-        d.key === "boxing" ? "arena-spot" : d.key === "kickboxing" ? "arena-kick" : ""
-      }`}
-    >
-      {framed ? (
-        <div
-          data-frame
-          className={`absolute top-[13vh] h-[68vh] w-[34vw] overflow-hidden bg-ink-2 ${right ? "left-[13vw]" : "right-[12vw]"}`}
-        >
+    <div data-disc={d.key} className={`invisible absolute inset-0 opacity-0 ${d.key === "boxing" ? "arena-spot" : ""}`}>
+      <div data-plate className="absolute inset-0 overflow-hidden bg-ink will-change-transform">
+        <div data-frame className={`absolute inset-x-0 top-0 h-[66svh] overflow-hidden max-lg:landscape:h-full ${frame}`}>
           <div data-img className="absolute inset-0 will-change-transform">
-            {img}
+            {armed && (
+              <Image
+                src={d.image}
+                alt={d.imageAlt}
+                fill
+                sizes={portrait ? "(min-width: 1024px) 76vh, 100vw" : "(max-width: 767px) 80vh, (max-width: 1023px) 120vh, 100vw"}
+                className={`object-cover ${d.key === "personal" ? "brightness-[.72] contrast-[1.12]" : ""}`}
+                style={{ objectPosition: d.focus }}
+              />
+            )}
           </div>
+          {/* portrait photos melt into the dark room on desktop */}
+          {portrait && (
+            <div
+              aria-hidden
+              className="absolute inset-0 hidden lg:block"
+              style={{
+                background:
+                  "linear-gradient(90deg, #0b0b0d, transparent 24%, transparent 76%, #0b0b0d), linear-gradient(0deg, #0b0b0d, transparent 22%), linear-gradient(180deg, rgba(11,11,13,.7), transparent 18%)",
+              }}
+            />
+          )}
+          {/* phones and tablets: the photo fades into the copy below */}
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-b from-transparent to-ink lg:hidden" />
         </div>
-      ) : (
-        <div data-img className="absolute inset-0 will-change-transform">
-          {img}
-        </div>
-      )}
-      {!framed && (
-        <div
-          aria-hidden
-          className="absolute inset-0"
-          style={{
-            background:
-              d.key === "boxing"
-                ? "linear-gradient(90deg, rgba(11,11,13,.0) 40%, rgba(11,11,13,.85)), linear-gradient(0deg, rgba(11,11,13,.7), transparent 45%)"
-                : "linear-gradient(90deg, rgba(11,11,13,.85), rgba(11,11,13,0) 55%), linear-gradient(0deg, rgba(11,11,13,.6), transparent 40%)",
-          }}
-        />
-      )}
-      {d.key === "kickboxing" && <div aria-hidden className="arena-kick-streak pointer-events-none absolute inset-0" />}
-      {/* large ghost index, Japanese-editorial counterweight */}
+        {!portrait && (
+          <div
+            aria-hidden
+            className="absolute inset-0 hidden lg:block"
+            style={{
+              background:
+                d.key === "boxing"
+                  ? "linear-gradient(90deg, rgba(11,11,13,.0) 40%, rgba(11,11,13,.85)), linear-gradient(0deg, rgba(11,11,13,.7), transparent 45%)"
+                  : "linear-gradient(90deg, rgba(11,11,13,.85), rgba(11,11,13,0) 55%), linear-gradient(0deg, rgba(11,11,13,.6), transparent 40%)",
+            }}
+          />
+        )}
+        {/* the plate's own edges fall off to black, so stations never butt against each other */}
+        <div aria-hidden className="arena-feather absolute inset-0" />
+      </div>
+      {/* large ghost index, editorial counterweight */}
       <span
         aria-hidden
-        className={`absolute bottom-[-4vw] font-display text-[26vw] font-extrabold leading-none tracking-[-0.06em] text-paper/[0.04] ${
+        className={`absolute bottom-[-4vw] hidden font-display text-[26vw] font-extrabold leading-none tracking-[-0.06em] text-paper/[0.04] lg:block ${
           right ? "right-[2vw]" : "left-[2vw]"
         }`}
       >
@@ -525,40 +638,50 @@ function DisciplineCopy({
   d: (typeof disciplines)[number];
   placement: "left" | "right" | "right-col";
 }) {
+  // Phones and tablets: bottom of the screen, above Skip Intro. Desktop: as in V1.2.
   const pos =
     placement === "right"
-      ? "right-[6vw] bottom-[25vh] items-end text-right"
+      ? "lg:right-[6vw] lg:bottom-[27vh] lg:items-end lg:text-right"
       : placement === "right-col"
-        ? "left-[54vw] top-1/2 -translate-y-1/2"
-        : "left-[9vw] top-1/2 -translate-y-1/2";
-  // the taekwondo copy stops short of its photo frame (which starts at 54vw)
-  const width = placement === "right-col" ? "w-[40vw]" : d.key === "taekwondo" ? "w-[42vw]" : "w-[44vw]";
-  const lines = twoLines(d.headline.replace(/\.$/, ""));
+        ? "lg:bottom-auto lg:left-[54vw] lg:top-1/2 lg:-translate-y-1/2"
+        : "lg:bottom-auto lg:left-[8vw] lg:top-1/2 lg:-translate-y-1/2";
+  const width = placement === "left" && d.key === "taekwondo" ? "lg:w-[38vw]" : placement === "right-col" ? "lg:w-[38vw]" : "lg:w-[42vw]";
+  // V1.3 hierarchy: the discipline is the headline, the promise is the supporting line.
+  const lines = twoLines(d.name.toUpperCase());
   // Each line stays on one line (nowrap), so size the type to the longest line:
-  // a Syne ExtraBold cap is about 1.1em wide. Short headlines keep the full 4.3vw.
-  const longest = Math.max(...lines.map((l, i) => l.length + (i === lines.length - 1 ? 1 : 0)));
-  const fontSize = `clamp(2rem, min(4.3vw, ${(100 / (longest * 1.12)).toFixed(2)}cqi), 6.2rem)`;
+  // a Syne ExtraBold cap averages about 1.2em (measured on TAEKWONDO and KICKBOXING; 1.12 clipped).
+  const longest = Math.max(...lines.map((l) => l.length));
+  const fit = `${(100 / (longest * 1.27)).toFixed(2)}cqi`;
   return (
-    <div data-disc-text={d.key} className={`@container absolute z-10 flex max-w-[52rem] flex-col ${width} ${pos}`}>
-      <p data-f className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.34em] text-paper/70">
+    <div
+      data-disc-text={d.key}
+      className={`@container absolute inset-x-5 bottom-24 z-10 flex flex-col md:inset-x-10 md:bottom-28 lg:inset-x-auto lg:max-w-[52rem] ${width} ${pos}`}
+    >
+      <p data-f className="mb-4 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.34em] text-paper/70 lg:mb-6">
         <span className="text-blood">{d.index}</span>
         <span className="h-px w-10 bg-paper/30" />
-        {d.name}
+        <span>/ 04</span>
       </p>
-      <h3 className="whitespace-nowrap font-display font-extrabold uppercase leading-[0.9] tracking-[-0.04em]" style={{ fontSize }}>
-        {lines.map((line, i, arr) => (
-            <span key={line} data-l className="line-mask">
-              <span>
-                {line}
-                {i === arr.length - 1 && <span className="text-blood">.</span>}
-              </span>
-            </span>
-          ))}
+      <h3
+        className="whitespace-nowrap font-display font-extrabold uppercase leading-[0.9] tracking-[-0.04em] [font-size:clamp(1.6rem,min(15vw,var(--fit)),4.6rem)] lg:[font-size:clamp(2rem,min(5vw,var(--fit)),6.6rem)]"
+        style={{ "--fit": fit } as CSSProperties}
+      >
+        {lines.map((line) => (
+          <span key={line} data-l className="line-mask">
+            <span>{line}</span>
+          </span>
+        ))}
       </h3>
-      <p data-f className="mt-7 max-w-[34rem] text-[15px] leading-relaxed text-paper/75">
+      <p data-l className="line-mask mt-3 font-display text-[clamp(1rem,4.6vw,1.5rem)] font-bold uppercase tracking-[-0.01em] text-paper/90 lg:mt-4 lg:text-[clamp(1.1rem,1.7vw,2rem)]">
+        <span>
+          {d.headline.replace(/\.$/, "")}
+          <span className="text-blood">.</span>
+        </span>
+      </p>
+      <p data-f className="mt-5 max-w-[34rem] text-[14px] leading-relaxed text-paper/75 max-lg:[@media(max-height:680px)]:hidden lg:mt-7 lg:text-[15px]">
         {d.copy}
       </p>
-      <ul data-f className={`mt-6 flex flex-wrap gap-2 ${placement === "right" ? "justify-end" : ""}`}>
+      <ul data-f className={`mt-6 hidden flex-wrap gap-2 lg:flex ${placement === "right" ? "justify-end" : ""}`}>
         {d.includes.map((x) => (
           <li key={x} className="border border-paper/20 px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-paper/80">
             {x}
@@ -568,8 +691,8 @@ function DisciplineCopy({
       <a
         data-f
         href="#schedule"
-        className={`pointer-events-auto u-link mt-8 inline-flex items-center gap-2 self-start text-[12px] font-semibold uppercase tracking-[0.24em] text-paper ${
-          placement === "right" ? "self-end" : ""
+        className={`pointer-events-auto u-link mt-5 inline-flex items-center gap-2 self-start py-2 text-[12px] font-semibold uppercase tracking-[0.24em] text-paper lg:mt-8 ${
+          placement === "right" ? "lg:self-end" : ""
         }`}
       >
         {d.key === "personal" ? "Arrange a session" : "See class times"} <ArrowRight size={13} aria-hidden />

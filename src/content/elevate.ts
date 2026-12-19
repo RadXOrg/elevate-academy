@@ -75,7 +75,7 @@ export const disciplines: {
     key: "kickboxing",
     index: "02",
     name: "Kickboxing",
-    headline: "MOVE WITH PURPOSE.",
+    headline: "OWN YOUR STRIKE.",
     copy: "One of the most complete sports — it works the whole body, improves conditioning and teaches self-defence. Classes are open to all levels.",
     includes: ["Kickboxing cardio", "Technique", "Sparring sessions", "Bag & pad work", "Flexibility"],
     image: "/images/elevate/kickboxing.jpg",

@@ -346,39 +346,78 @@ body {
   width: 8%;
   background: linear-gradient(90deg, #0b0b0d, #5c5c62 40%, #2a2a2e 70%, #0b0b0d);
 }
-/* Boxing: a spotlight that opens from the rig above the ring (soft edge, scrubbed via --bs) */
-.arena-spot {
-  --bs: -16%;
-  -webkit-mask-image: radial-gradient(circle at 56% -8%, #000 var(--bs), transparent calc(var(--bs) + 16%));
-  mask-image: radial-gradient(circle at 56% -8%, #000 var(--bs), transparent calc(var(--bs) + 16%));
+/* Boxing (desktop): a spotlight that opens from the rig above the ring (soft edge, scrubbed via --bs).
+   Phones fade the plate in instead: a full-screen animated mask repaints every frame. */
+@media (min-width: 1024px) {
+  .arena-spot {
+    --bs: -16%;
+    -webkit-mask-image: radial-gradient(circle at 56% -8%, #000 var(--bs), transparent calc(var(--bs) + 16%));
+    mask-image: radial-gradient(circle at 56% -8%, #000 var(--bs), transparent calc(var(--bs) + 16%));
+  }
 }
-/* Kickboxing: a feathered diagonal sweep that follows the line of the kick (--kw) */
-.arena-kick {
-  --kw: -15%;
-  -webkit-mask-image: linear-gradient(235deg, #000 var(--kw), transparent calc(var(--kw) + 10%));
-  mask-image: linear-gradient(235deg, #000 var(--kw), transparent calc(var(--kw) + 10%));
+/* Discipline layers are invisible until the timeline reaches them. Until then the browser
+   skips their style and layout too (they are laid out on phones since V1.3, which added
+   ~300ms to the first layout on a throttled phone). The timeline sets content-visibility:
+   visible in the same instant it shows a layer. */
+.arena-cine [data-disc] {
+  content-visibility: hidden;
 }
-.arena-kick-streak {
+/* V1.3 camera moves. A plate's side edges fall off to black, so during a lateral move the
+   gap between two stations reads as dark gym, not as the edge of a photo. */
+.arena-feather {
+  pointer-events: none;
+  background: linear-gradient(90deg, #0b0b0d, transparent 7%, transparent 93%, #0b0b0d);
+}
+/* A concrete column in the foreground. The track is viewport-wide so the tween is a plain
+   xPercent (-75 → 75) that never depends on the viewport size; the column sits at its centre.
+   Hidden until the timeline places it (no CSS transform: GSAP would add it to its own). */
+.arena-pillar-track {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
+}
+.arena-pillar {
+  position: absolute;
+  top: -2%;
+  bottom: -2%;
+  left: 50%;
+  width: 34vw;
+  translate: -50% 0;
   background: linear-gradient(
-    235deg,
-    transparent calc(var(--kw) - 4%),
-    rgba(245, 243, 239, 0.22) calc(var(--kw) + 1%),
-    transparent calc(var(--kw) + 5%)
+    90deg,
+    transparent,
+    rgba(11, 11, 13, 0.9) 22%,
+    #0b0b0d 34%,
+    #1d1d21 47%,
+    #2a2a2f 50%,
+    #121215 56%,
+    #0b0b0d 68%,
+    rgba(11, 11, 13, 0.9) 78%,
+    transparent
   );
+}
+@media (min-width: 1024px) {
+  .arena-pillar { width: 20vw; }
 }
 .arena-leaf-l .arena-edge { right: 0; transform-origin: 100% 50%; transform: rotateY(-90deg); }
 .arena-leaf-r .arena-edge { left: 0; transform-origin: 0% 50%; transform: rotateY(90deg); }
 
-/* Which discipline presentation is live:
-   cinematic layers on large screens with motion, a stacked list everywhere else. */
+/* Which discipline presentation is live (V1.3): the cinematic layers at every size when
+   motion is allowed and the page is scripted (.motion), the stacked list otherwise
+   (reduced motion, no JavaScript). */
 .arena-cine { display: none; }
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .arena-cine { display: block; }
-  .arena-list { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .motion .arena-cine { display: block; }
+  .motion .arena-list { display: none; }
 }
 .motion .rm-only { display: none; }
 html:not(.motion) .motion-only { display: none; }
 .motion [data-arena-welcome] > span > span,
+.motion [data-final] > span > span,
+.motion [data-final-sub],
 .motion [data-welcome-sub],
 .motion [data-disc-text] {
   visibility: hidden;
