@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { ElevateLogo } from "./elevate/ElevateLogo";
-import { useLenis } from "./SmoothScroll";
+import { getLenis } from "./SmoothScroll";
 import { nav, contact } from "@/content/elevate";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { gsap, MQ } from "@/lib/gsap";
 
 export function Nav() {
-  const lenis = useLenis();
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState(false);
@@ -49,35 +48,48 @@ export function Nav() {
     return () => io.disconnect();
   }, []);
 
-  // Mobile menu timeline
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add({ motion: MQ.motion, reduce: "(prefers-reduced-motion: reduce)" }, (ctx) => {
-        const d = ctx.conditions?.motion ? 1 : 0.001;
-        tl.current = gsap
-          .timeline({ paused: true })
-          .set(menuRef.current, { visibility: "visible" })
-          .fromTo(menuRef.current, { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 0.8 * d, ease: "expo.inOut" })
-          .fromTo("[data-menu-item]", { yPercent: 110 }, { yPercent: 0, stagger: 0.06, duration: 0.8 * d, ease: "expo.out" }, "-=0.35")
-          .fromTo("[data-menu-foot]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 * d }, "-=0.5");
-      });
-      return () => mm.revert();
-    },
-    { scope: menuRef },
-  );
+  // Mobile menu timeline: built on the first open, not at load. Building it at load cost
+  // 260–360ms on a throttled CPU for a menu most visitors never open (and that does not
+  // exist on wide screens). Its fromTo() steps render their start state on creation, so the
+  // first open looks exactly like every later one.
+  const menuCtx = useRef<gsap.Context | null>(null);
+  useEffect(() => {
+    const ctx = gsap.context(() => {}, menuRef);
+    menuCtx.current = ctx;
+    return () => {
+      ctx.revert();
+      menuCtx.current = null;
+      tl.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (open) {
+      // Durations follow the motion preference at the moment of opening.
+      const d = window.matchMedia(MQ.motion).matches ? 1 : 0.001;
+      if (tl.current && tl.current.data !== d) {
+        tl.current.revert();
+        tl.current = null;
+      }
+      if (!tl.current) {
+        menuCtx.current?.add(() => {
+          tl.current = gsap
+            .timeline({ paused: true, data: d })
+            .set(menuRef.current, { visibility: "visible" })
+            .fromTo(menuRef.current, { clipPath: "inset(0 0 100% 0)" }, { clipPath: "inset(0 0 0% 0)", duration: 0.8 * d, ease: "expo.inOut" })
+            .fromTo("[data-menu-item]", { yPercent: 110 }, { yPercent: 0, stagger: 0.06, duration: 0.8 * d, ease: "expo.out" }, "-=0.35")
+            .fromTo("[data-menu-foot]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.5 * d }, "-=0.5");
+        });
+      }
       tl.current?.timeScale(1).play();
-      lenis?.stop();
+      getLenis()?.stop();
       document.documentElement.style.overflow = "hidden";
     } else {
       tl.current?.timeScale(1.6).reverse();
-      lenis?.start();
+      getLenis()?.start();
       document.documentElement.style.overflow = "";
     }
-  }, [open, lenis]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

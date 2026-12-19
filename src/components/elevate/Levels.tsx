@@ -1,4 +1,4 @@
-import { Belt } from "@/components/Belt";
+import { beltMarkup } from "@/components/Belt";
 import { MotionSection } from "@/components/MotionSection";
 import { beltsArePlaceholder, levels, taekwondoBelts } from "@/content/elevate";
 
@@ -30,9 +30,13 @@ export function Levels() {
             <ol data-belts className="mt-8 grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
               {taekwondoBelts.map((b, i) => (
                 <li key={b.name} data-belt-item>
-                  <div className="relative -mx-2 aspect-[1600/350] overflow-hidden">
-                    <Belt color={b.color} className="absolute inset-0 h-full w-full" />
-                  </div>
+                  {/* Static SVG string: React does not build or hydrate the belt's ~75 nodes */}
+                  <div
+                    className="relative -mx-2 aspect-[1600/350] overflow-hidden"
+                    dangerouslySetInnerHTML={{
+                      __html: beltMarkup({ id: `lv${i}`, color: b.color, className: "absolute inset-0 h-full w-full" }),
+                    }}
+                  />
                   <p className="mt-3 flex items-baseline gap-3">
                     <span className="text-[10px] tracking-[0.2em] text-paper/50">0{i + 1}</span>
                     <span className="font-display text-base font-bold uppercase tracking-[0.04em]">{b.name}</span>

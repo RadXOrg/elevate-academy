@@ -1,11 +1,16 @@
 "use client";
 
 import Lenis from "lenis";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
-const LenisContext = createContext<Lenis | null>(null);
-export const useLenis = () => useContext(LenisContext);
+/**
+ * The live Lenis instance, read when it is needed (a click, opening the menu) rather than
+ * held in React state: publishing it through state re-rendered the Arena and the Nav once
+ * more right after hydration, for a value no render output depends on.
+ */
+let current: Lenis | null = null;
+export const getLenis = () => current;
 
 /**
  * Anchors that live inside a pinned scene have no box of their own to scroll to.
@@ -44,8 +49,6 @@ export function scrollToHash(hash: string, lenis: Lenis | null, immediate = fals
 }
 
 export function SmoothScroll({ children }: { children: ReactNode }) {
-  const [lenis, setLenis] = useState<Lenis | null>(null);
-
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reduce.matches) return;
@@ -55,8 +58,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     instance.on("scroll", ScrollTrigger.update);
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- expose the instance once created
-    setLenis(instance);
+    current = instance;
 
     // A deep link (/#coaches) is resolved by the browser before hydration, i.e. before the
     // pinned entrance adds its scroll length, so it lands short. Jump again once it exists.
@@ -78,7 +80,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       cancelAnimationFrame(raf);
       gsap.ticker.remove(tick);
       instance.destroy();
-      setLenis(null);
+      if (current === instance) current = null;
     };
   }, []);
 
@@ -91,11 +93,11 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       const hash = a.getAttribute("href")!;
       if (hash.length < 2) return;
       e.preventDefault();
-      scrollToHash(hash, lenis);
+      scrollToHash(hash, current);
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, [lenis]);
+  }, []);
 
-  return <LenisContext.Provider value={lenis}>{children}</LenisContext.Provider>;
+  return children;
 }

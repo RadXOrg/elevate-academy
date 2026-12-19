@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The KAIRO DOJO sections are kept for reference but not used by the homepage: keep their classes out of the stylesheet */
+@source not "../components/sections";
 @import "lenis/dist/lenis.css";
 
 @theme {

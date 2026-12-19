@@ -58,6 +58,17 @@ This produces a monochrome duotone grade. With `red_keep` above 0, glove and wra
 - The fixed "Skip intro" button jumps past the pin to the schedule. A "Skip to schedule" link is the first focusable element.
 - Lenis smooth scrolling runs on GSAP's ticker, so ScrollTrigger stays in sync with it.
 
+## Performance (V1.2)
+
+Startup work was traced on a 4× throttled CPU and cut where the trace showed it. Keep these rules when editing:
+
+- **Pinning and scrubbing are two ScrollTriggers** (`Arena.tsx`). A trigger that both pins and drives a timeline renders the whole timeline to its end and back on every refresh, which cost about 1 s of startup work on a throttled phone and about 3 s on desktop. The pin trigger is created first. The scrub trigger reuses its `start`/`end` and has no `invalidateOnRefresh`, because no tween value depends on the viewport. The scrubbed timeline is built one task after hydration. Only the intro and the pin run inside it.
+- **Below-the-fold reveals are lazy** (`MotionSection.tsx`). Each discipline chapter and each levels block creates its tweens and triggers when it comes within one viewport of the screen. Creating them all at load forced a fresh layout per tween: two tasks of about 1.2 s each.
+- **The mobile menu timeline is built on first open** (`Nav.tsx`), not at load.
+- **Lenis is not React state** (`SmoothScroll.tsx`). Read it with `getLenis()` when an event fires. Publishing it through state re-rendered the Arena and the Nav after hydration.
+- **The Levels belts are static SVG strings.** `beltMarkup()` in `Belt.tsx` is inserted with `dangerouslySetInnerHTML`, so React neither builds nor hydrates their ~450 nodes. If you change the `<Belt>` drawing, change `beltMarkup()` to match.
+- **The KAIRO DOJO sections are excluded from Tailwind** (`@source not` in `globals.css`), which keeps their classes out of the stylesheet (75 KB down to 55 KB raw).
+
 ## Browser testing (V1.1)
 
 Tested on the production build at 320, 390, 768 and 1440 px, plus reduced motion, with Playwright 1.65.1:

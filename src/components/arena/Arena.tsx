@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight } from "lucide-react";
 import { gsap, ScrollTrigger, useGSAP, MQ } from "@/lib/gsap";
-import { registerScrollTarget, scrollToHash, useLenis } from "@/components/SmoothScroll";
+import { getLenis, registerScrollTarget, scrollToHash } from "@/components/SmoothScroll";
 import { brand, disciplines, images } from "@/content/elevate";
 
 /**
@@ -32,12 +32,13 @@ const ARENA_SIZES = "(max-aspect-ratio: 16/9) and (max-width: 767px) 80vh, (max-
 
 export function Arena() {
   const root = useRef<HTMLElement>(null);
-  const lenis = useLenis();
   const [scene, setScene] = useState(0);
   const [inArena, setInArena] = useState(true);
   // Discipline photos load once the visitor starts scrolling, not with the first paint.
   const [armed, setArmed] = useState(false);
   const stRef = useRef<ScrollTrigger | null>(null);
+  const sceneRef = useRef(0);
+  const armedRef = useRef(false);
   const stageAt = useRef<number[]>([]);
 
   useGSAP(
@@ -55,6 +56,23 @@ export function Arena() {
         const shadeL = q("[data-shade='l']")[0];
         const shadeR = q("[data-shade='r']")[0];
 
+        // Two triggers over the same scroll range: this one pins, a second one (below) scrubs
+        // the timeline. A single trigger that both pins and animates makes every refresh()
+        // render the whole timeline to its end and back (to check whether the animation moves
+        // the pinned element, which this one never does), and invalidateOnRefresh re-initialised
+        // every tween on top: ~1s of startup work on a throttled phone, ~3s on desktop. Split,
+        // the tweens initialise lazily as the playhead first reaches them, in the same order.
+        // The pin is created first, before any tween writes styles, so it measures clean layout;
+        // Skip Intro, deep links and the scroll length all depend only on it.
+        const st = ScrollTrigger.create({
+          trigger: root.current,
+          start: "top top",
+          end: () => `+=${window.innerHeight * (desktop ? 9 : 3.2)}`,
+          pin: true,
+          anticipatePin: 1,
+        });
+        stRef.current = st;
+
         // ---- Opening on load: logo is in the nav; headline, light and cue arrive here.
         const intro = gsap.timeline({ delay: 0.2 });
         intro
@@ -69,147 +87,155 @@ export function Arena() {
           .fromTo(q("[data-intro-meta]"), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.8 }, 1.1)
           .fromTo(q("[data-cue]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.8 }, 1.4);
 
-        // ---- The scrubbed shot
-        gsap.set(interior, { scale: 0.62, yPercent: -4.5 });
-        gsap.set(q("[data-welcome-sub]"), { autoAlpha: 0, y: 16 });
-        gsap.set(q("[data-arena-welcome] > span > span"), { y: 0, yPercent: 110, visibility: "visible" });
+        // ---- The scrubbed shot. Nothing it controls is visible at the top of the page (the
+        // welcome and discipline layers are hidden by CSS, the room sits behind closed doors),
+        // so it is built in the next task rather than inside React's hydration commit.
+        let unregister = () => {};
+        const build = window.setTimeout(() => ctx.add(() => {
+                  gsap.set(interior, { scale: 0.62, yPercent: -4.5 });
+          gsap.set(q("[data-welcome-sub]"), { autoAlpha: 0, y: 16 });
+          gsap.set(q("[data-arena-welcome] > span > span"), { y: 0, yPercent: 110, visibility: "visible" });
 
-        const tl = gsap.timeline({ defaults: { ease: "none" } });
+          const tl = gsap.timeline({ defaults: { ease: "none" } });
 
-        // Arrive → the headline steps aside as the visitor starts to scroll
-        tl.to(q("[data-intro] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 0.15)
-          .to(q("[data-intro-meta], [data-cue]"), { autoAlpha: 0, duration: 0.4 }, 0.15)
+          // Arrive → the headline steps aside as the visitor starts to scroll
+          tl.to(q("[data-intro] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 0.15)
+            .to(q("[data-intro-meta], [data-cue]"), { autoAlpha: 0, duration: 0.4 }, 0.15)
 
-          // Doors. First they unlatch: a few degrees, and a blade of light appears in the seam.
-          // Then the weight takes over and they swing inward on their hinges. They stop short
-          // of flat (≈74°) so they stay in the shot as solid slabs, edges lit from inside.
-          .to(leafL, { rotateY: 7, duration: 0.55, ease: "power2.out" }, 0.3)
-          .to(leafR, { rotateY: -7, duration: 0.55, ease: "power2.out" }, 0.3)
-          .fromTo(q("[data-crack]"), { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power1.out" }, 0.3)
-          .to(leafL, { rotateY: 74, duration: 1.75, ease: "power2.inOut" }, 0.85)
-          .to(leafR, { rotateY: -74, duration: 1.75, ease: "power2.inOut" }, 0.85)
-          .to([shadeL, shadeR], { opacity: 0.72, duration: 1.9, ease: "power1.in" }, 0.5)
-          .fromTo(q("[data-rim]"), { opacity: 0 }, { opacity: 1, duration: 1.2, ease: "power1.inOut" }, 0.6)
-          .to(q("[data-crack]"), { opacity: 0, duration: 0.45, ease: "power1.in" }, 0.95)
-          .fromTo(q("[data-spill]"), { opacity: 0 }, { opacity: 1, duration: 1.4, ease: "power1.inOut" }, 0.8)
-          .fromTo(q("[data-floor-light]"), { opacity: 0, scaleX: 0.25 }, { opacity: 1, scaleX: 1, duration: 1.8, ease: "power2.out" }, 0.45)
+            // Doors. First they unlatch: a few degrees, and a blade of light appears in the seam.
+            // Then the weight takes over and they swing inward on their hinges. They stop short
+            // of flat (≈74°) so they stay in the shot as solid slabs, edges lit from inside.
+            .to(leafL, { rotateY: 7, duration: 0.55, ease: "power2.out" }, 0.3)
+            .to(leafR, { rotateY: -7, duration: 0.55, ease: "power2.out" }, 0.3)
+            .fromTo(q("[data-crack]"), { opacity: 0 }, { opacity: 1, duration: 0.5, ease: "power1.out" }, 0.3)
+            .to(leafL, { rotateY: 74, duration: 1.75, ease: "power2.inOut" }, 0.85)
+            .to(leafR, { rotateY: -74, duration: 1.75, ease: "power2.inOut" }, 0.85)
+            .to([shadeL, shadeR], { opacity: 0.72, duration: 1.9, ease: "power1.in" }, 0.5)
+            .fromTo(q("[data-rim]"), { opacity: 0 }, { opacity: 1, duration: 1.2, ease: "power1.inOut" }, 0.6)
+            .to(q("[data-crack]"), { opacity: 0, duration: 0.45, ease: "power1.in" }, 0.95)
+            .fromTo(q("[data-spill]"), { opacity: 0 }, { opacity: 1, duration: 1.4, ease: "power1.inOut" }, 0.8)
+            .fromTo(q("[data-floor-light]"), { opacity: 0, scaleX: 0.25 }, { opacity: 1, scaleX: 1, duration: 1.8, ease: "power2.out" }, 0.45)
 
-          // Camera: one continuous move. A slow approach while the doors open,
-          // gathering speed through the doorway. The facade is near, so it grows far faster
-          // than the room behind it; the two layers never part, so there is no black gap.
-          .to(stage, { scale: 1.42, yPercent: 3, duration: 2.6, ease: "power1.inOut" }, 0)
-          .to(interior, { scale: 0.7, yPercent: -3.6, duration: 2.6, ease: "power1.inOut" }, 0)
-          .to(stage, { scale: 6, yPercent: 10, duration: 1.5, ease: "power2.in" }, 2.6)
-          .to(interior, { scale: 1.08, yPercent: 0, duration: 1.5, ease: "power1.in" }, 2.6)
-          .to(q("[data-spill], [data-floor-light]"), { opacity: 0, duration: 0.6 }, 3.3)
-          .to(facade, { autoAlpha: 0, duration: 0.25 }, 3.85)
-          .to(q("[data-doorway]"), { autoAlpha: 0, duration: 0.25 }, 3.85)
+            // Camera: one continuous move. A slow approach while the doors open,
+            // gathering speed through the doorway. The facade is near, so it grows far faster
+            // than the room behind it; the two layers never part, so there is no black gap.
+            .to(stage, { scale: 1.42, yPercent: 3, duration: 2.6, ease: "power1.inOut" }, 0)
+            .to(interior, { scale: 0.7, yPercent: -3.6, duration: 2.6, ease: "power1.inOut" }, 0)
+            .to(stage, { scale: 6, yPercent: 10, duration: 1.5, ease: "power2.in" }, 2.6)
+            .to(interior, { scale: 1.08, yPercent: 0, duration: 1.5, ease: "power1.in" }, 2.6)
+            .to(q("[data-spill], [data-floor-light]"), { opacity: 0, duration: 0.6 }, 3.3)
+            .to(facade, { autoAlpha: 0, duration: 0.25 }, 3.85)
+            .to(q("[data-doorway]"), { autoAlpha: 0, duration: 0.25 }, 3.85)
 
-          // Inside: welcome
-          .to(q("[data-interior-shade]"), { opacity: 0.55, duration: 0.8 }, 3.8)
-          .to(q("[data-arena-welcome] > span > span"), { yPercent: 0, stagger: 0.08, duration: 0.8, ease: "expo.out" }, 3.95)
-          .to(q("[data-welcome-sub]"), { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" }, 4.3)
-          .to(interior, { scale: 1.2, duration: 1.5 }, 4.1);
+            // Inside: welcome
+            .to(q("[data-interior-shade]"), { opacity: 0.55, duration: 0.8 }, 3.8)
+            .to(q("[data-arena-welcome] > span > span"), { yPercent: 0, stagger: 0.08, duration: 0.8, ease: "expo.out" }, 3.95)
+            .to(q("[data-welcome-sub]"), { autoAlpha: 1, y: 0, duration: 0.6, ease: "power2.out" }, 4.3)
+            .to(interior, { scale: 1.2, duration: 1.5 }, 4.1);
 
-        let end = 5.6;
+          let end = 5.6;
 
-        if (desktop) {
-          tl.to(q("[data-arena-welcome] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 5.1)
-            .to(q("[data-welcome-sub]"), { autoAlpha: 0, duration: 0.4 }, 5.1)
-            .to(q("[data-interior-shade]"), { opacity: 0, duration: 0.5 }, 5.1);
+          if (desktop) {
+            tl.to(q("[data-arena-welcome] > span > span"), { yPercent: -110, stagger: 0.05, duration: 0.6, ease: "power2.in" }, 5.1)
+              .to(q("[data-welcome-sub]"), { autoAlpha: 0, duration: 0.4 }, 5.1)
+              .to(q("[data-interior-shade]"), { opacity: 0, duration: 0.5 }, 5.1);
 
-          // Boxing: the camera walks toward the ring, the house lights drop,
-          // and a spotlight opens from the rig onto the fighter.
-          const boxing = q("[data-disc='boxing']")[0];
-          tl.to(interior, { scale: 1.75, yPercent: -16, duration: 1.3, ease: "power2.in" }, 5.3)
-            .to(q("[data-interior-shade]"), { opacity: 0.94, duration: 0.45, ease: "power2.in" }, 6.0)
-            .set(boxing, { autoAlpha: 1 }, 6.39)
-            .fromTo(boxing, { "--bs": "-16%" }, { "--bs": "105%", duration: 1.0, ease: "power2.inOut" }, 6.4)
-            .fromTo(q("[data-flash]"), { opacity: 0 }, { opacity: 0.55, duration: 0.25, ease: "power2.in" }, 6.35)
-            .to(q("[data-flash]"), { opacity: 0, duration: 0.8, ease: "power2.out" }, 6.6)
-            .fromTo(q("[data-disc='boxing'] [data-img]"), { scale: 1.22 }, { scale: 1.04, duration: 1.4, ease: "power2.out" }, 6.4)
-            .to(interior, { autoAlpha: 0, duration: 0.1 }, 7.4)
-            .to(q("[data-disc='boxing'] [data-img]"), { scale: 1.03, xPercent: -1.5, duration: 1.2 }, 7.8);
-          textIn("boxing", 6.95);
+            // Boxing: the camera walks toward the ring, the house lights drop,
+            // and a spotlight opens from the rig onto the fighter.
+            const boxing = q("[data-disc='boxing']")[0];
+            tl.to(interior, { scale: 1.75, yPercent: -16, duration: 1.3, ease: "power2.in" }, 5.3)
+              .to(q("[data-interior-shade]"), { opacity: 0.94, duration: 0.45, ease: "power2.in" }, 6.0)
+              .set(boxing, { autoAlpha: 1 }, 6.39)
+              .fromTo(boxing, { "--bs": "-16%" }, { "--bs": "105%", duration: 1.0, ease: "power2.inOut" }, 6.4)
+              .fromTo(q("[data-flash]"), { opacity: 0 }, { opacity: 0.55, duration: 0.25, ease: "power2.in" }, 6.35)
+              .to(q("[data-flash]"), { opacity: 0, duration: 0.8, ease: "power2.out" }, 6.6)
+              .fromTo(q("[data-disc='boxing'] [data-img]"), { scale: 1.22 }, { scale: 1.04, duration: 1.4, ease: "power2.out" }, 6.4)
+              .to(interior, { autoAlpha: 0, duration: 0.1 }, 7.4)
+              .to(q("[data-disc='boxing'] [data-img]"), { scale: 1.03, xPercent: -1.5, duration: 1.2 }, 7.8);
+            textIn("boxing", 6.95);
 
-          // Kickboxing: a feathered sweep along the line of the kick (her leg rises to the
-          // left), carrying a faint light streak; the boxer is pushed out the other way.
-          textOut("boxing", 8.3);
-          tl.set(q("[data-disc='kickboxing']"), { autoAlpha: 1 }, 8.39)
-            .fromTo(q("[data-disc='kickboxing']"), { "--kw": "-15%" }, { "--kw": "115%", duration: 1.15, ease: "power2.inOut" }, 8.4)
-            .fromTo(q("[data-disc='kickboxing'] [data-img]"), { xPercent: 5, scale: 1.1 }, { xPercent: 0, scale: 1.02, duration: 1.5, ease: "power2.out" }, 8.4)
-            .to(q("[data-disc='boxing'] [data-img]"), { xPercent: -8, duration: 1.15, ease: "power2.inOut" }, 8.4)
-            .to(q("[data-disc='kickboxing'] [data-img]"), { scale: 1, xPercent: -1.5, duration: 1.0 }, 9.9);
-          textIn("kickboxing", 9.15);
+            // Kickboxing: a feathered sweep along the line of the kick (her leg rises to the
+            // left), carrying a faint light streak; the boxer is pushed out the other way.
+            textOut("boxing", 8.3);
+            tl.set(q("[data-disc='kickboxing']"), { autoAlpha: 1 }, 8.39)
+              .fromTo(q("[data-disc='kickboxing']"), { "--kw": "-15%" }, { "--kw": "115%", duration: 1.15, ease: "power2.inOut" }, 8.4)
+              .fromTo(q("[data-disc='kickboxing'] [data-img]"), { xPercent: 5, scale: 1.1 }, { xPercent: 0, scale: 1.02, duration: 1.5, ease: "power2.out" }, 8.4)
+              .to(q("[data-disc='boxing'] [data-img]"), { xPercent: -8, duration: 1.15, ease: "power2.inOut" }, 8.4)
+              .to(q("[data-disc='kickboxing'] [data-img]"), { scale: 1, xPercent: -1.5, duration: 1.0 }, 9.9);
+            textIn("kickboxing", 9.15);
 
-          // Taekwondo: the old scene clears to black first, then the frame opens
-          // from its centre line like a curtain. Nothing floats over the previous photo.
-          textOut("kickboxing", 10.5);
-          tl.set(q("[data-disc='taekwondo']"), { autoAlpha: 1 }, 10.74).fromTo(
-            q("[data-disc='taekwondo']"),
-            { clipPath: "inset(50% 0% 50% 0%)" },
-            { clipPath: "inset(0% 0% 0% 0%)", duration: 0.75, ease: "expo.inOut" },
-            10.75,
-          )
-            .fromTo(q("[data-disc='taekwondo'] [data-frame]"), { clipPath: "inset(50% 0% 50% 0%)", scale: 0.96 }, { clipPath: "inset(0% 0% 0% 0%)", scale: 1, duration: 1.0, ease: "expo.inOut" }, 11.15)
-            .fromTo(q("[data-disc='taekwondo'] [data-img]"), { scale: 1.18 }, { scale: 1.03, duration: 2.2, ease: "power2.out" }, 11.15);
-          textIn("taekwondo", 11.75);
+            // Taekwondo: the old scene clears to black first, then the frame opens
+            // from its centre line like a curtain. Nothing floats over the previous photo.
+            textOut("kickboxing", 10.5);
+            tl.set(q("[data-disc='taekwondo']"), { autoAlpha: 1 }, 10.74).fromTo(
+              q("[data-disc='taekwondo']"),
+              { clipPath: "inset(50% 0% 50% 0%)" },
+              { clipPath: "inset(0% 0% 0% 0%)", duration: 0.75, ease: "expo.inOut" },
+              10.75,
+            )
+              .fromTo(q("[data-disc='taekwondo'] [data-frame]"), { clipPath: "inset(50% 0% 50% 0%)", scale: 0.96 }, { clipPath: "inset(0% 0% 0% 0%)", scale: 1, duration: 1.0, ease: "expo.inOut" }, 11.15)
+              .fromTo(q("[data-disc='taekwondo'] [data-img]"), { scale: 1.18 }, { scale: 1.03, duration: 2.2, ease: "power2.out" }, 11.15);
+            textIn("taekwondo", 11.75);
 
-          // Personal training: the taekwondo frame shutters upward and clears,
-          // then the next frame rises in the same direction. One image at a time.
-          textOut("taekwondo", 13.0);
-          tl.to(q("[data-disc='taekwondo'] [data-frame]"), { clipPath: "inset(0% 0% 100% 0%)", duration: 0.6, ease: "power3.in" }, 13.1)
-            .set(q("[data-disc='personal']"), { autoAlpha: 1 }, 13.72)
-            .fromTo(q("[data-disc='personal'] [data-frame]"), { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power3.out" }, 13.75)
-            .fromTo(q("[data-disc='personal'] [data-img]"), { scale: 1.45 }, { scale: 1.03, duration: 1.6, ease: "power3.out" }, 13.75);
-          textIn("personal", 14.3);
-          tl.to({}, { duration: 1.0 }, 14.9);
-          end = tl.duration();
-        }
+            // Personal training: the taekwondo frame shutters upward and clears,
+            // then the next frame rises in the same direction. One image at a time.
+            textOut("taekwondo", 13.0);
+            tl.to(q("[data-disc='taekwondo'] [data-frame]"), { clipPath: "inset(0% 0% 100% 0%)", duration: 0.6, ease: "power3.in" }, 13.1)
+              .set(q("[data-disc='personal']"), { autoAlpha: 1 }, 13.72)
+              .fromTo(q("[data-disc='personal'] [data-frame]"), { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.9, ease: "power3.out" }, 13.75)
+              .fromTo(q("[data-disc='personal'] [data-img]"), { scale: 1.45 }, { scale: 1.03, duration: 1.6, ease: "power3.out" }, 13.75);
+            textIn("personal", 14.3);
+            tl.to({}, { duration: 1.0 }, 14.9);
+            end = tl.duration();
+          }
 
-        function textIn(key: string, at: number) {
-          const base = `[data-disc-text='${key}']`;
-          tl.set(q(base), { visibility: "visible" }, at - 0.01)
-            .fromTo(q(`${base} [data-l] > span`), { y: 0, yPercent: 110 }, { yPercent: 0, stagger: 0.07, duration: 0.8, ease: "expo.out" }, at)
-            .fromTo(q(`${base} [data-f]`), { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, stagger: 0.06, duration: 0.6, ease: "power2.out" }, at + 0.2);
-        }
-        function textOut(key: string, at: number) {
-          const base = `[data-disc-text='${key}']`;
-          tl.to(q(`${base} [data-l] > span`), { yPercent: -110, stagger: 0.04, duration: 0.5, ease: "power2.in" }, at)
-            .to(q(`${base} [data-f]`), { autoAlpha: 0, duration: 0.35 }, at);
-        }
+          function textIn(key: string, at: number) {
+            const base = `[data-disc-text='${key}']`;
+            tl.set(q(base), { visibility: "visible" }, at - 0.01)
+              .fromTo(q(`${base} [data-l] > span`), { y: 0, yPercent: 110 }, { yPercent: 0, stagger: 0.07, duration: 0.8, ease: "expo.out" }, at)
+              .fromTo(q(`${base} [data-f]`), { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, stagger: 0.06, duration: 0.6, ease: "power2.out" }, at + 0.2);
+          }
+          function textOut(key: string, at: number) {
+            const base = `[data-disc-text='${key}']`;
+            tl.to(q(`${base} [data-l] > span`), { yPercent: -110, stagger: 0.04, duration: 0.5, ease: "power2.in" }, at)
+              .to(q(`${base} [data-f]`), { autoAlpha: 0, duration: 0.35 }, at);
+          }
 
-        // Scene boundaries for the progress rail and the Disciplines anchor
-        stageAt.current = desktop ? [0, 3.9, 6.5, 8.6, 10.9, 13.8] : [0, 3.9];
-        const total = tl.duration();
+          // Scene boundaries for the progress rail and the Disciplines anchor
+          stageAt.current = desktop ? [0, 3.9, 6.5, 8.6, 10.9, 13.8] : [0, 3.9];
+          const total = tl.duration();
 
-        const st = ScrollTrigger.create({
-          trigger: root.current,
-          start: "top top",
-          end: () => `+=${window.innerHeight * (desktop ? 9 : 3.2)}`,
-          pin: true,
-          scrub: desktop ? 1 : 0.6,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-          animation: tl,
-          onUpdate: (self) => {
-            if (self.progress > 0.02) setArmed(true);
-            const t = self.progress * total;
-            let s = 0;
-            stageAt.current.forEach((at, i) => {
-              if (t >= at - 0.2) s = i;
-            });
-            setScene(s);
-          },
-        });
-        stRef.current = st;
+          ScrollTrigger.create({
+            start: () => st.start,
+            end: () => st.end,
+            scrub: desktop ? 1 : 0.6,
+            animation: tl,
+            onUpdate: (self) => {
+              // Only touch React state when something actually changes (this runs every frame).
+              if (!armedRef.current && self.progress > 0.02) {
+                armedRef.current = true;
+                setArmed(true);
+              }
+              const t = self.progress * total;
+              let s = 0;
+              stageAt.current.forEach((at, i) => {
+                if (t >= at - 0.2) s = i;
+              });
+              if (s !== sceneRef.current) {
+                sceneRef.current = s;
+                setScene(s);
+              }
+            },
+          });
 
-        // "Disciplines" in the nav lands on the boxing beat on desktop
-        const unregister = desktop
-          ? registerScrollTarget("#disciplines", () => st.start + (st.end - st.start) * (7.2 / end))
-          : () => {};
+          // "Disciplines" in the nav lands on the boxing beat on desktop
+          unregister = desktop
+            ? registerScrollTarget("#disciplines", () => st.start + (st.end - st.start) * (7.2 / end))
+            : () => {};
+        }), 0);
 
         return () => {
+          window.clearTimeout(build);
           unregister();
           stRef.current = null;
         };
@@ -232,7 +258,7 @@ export function Arena() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const skip = () => scrollToHash("#schedule", lenis);
+  const skip = () => scrollToHash("#schedule", getLenis());
 
   return (
     <section
@@ -245,7 +271,7 @@ export function Arena() {
       <div aria-hidden className="absolute inset-0 overflow-hidden">
         <div className="arena-box">
         <div data-interior className="absolute inset-0 will-change-transform">
-          <Image src={images.interior} alt="" fill loading="eager" sizes={ARENA_SIZES} className="object-cover" />
+          <Image src={images.interior} alt="" fill loading="eager" fetchPriority="high" sizes={ARENA_SIZES} className="object-cover" />
           {/* bright light from inside, seen through the opening */}
           <div
             data-spill
