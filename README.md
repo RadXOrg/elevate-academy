@@ -82,3 +82,4 @@ Tested on the production build at 320, 390, 768 and 1440 px, plus reduced motion
 | WebKit 27.2 (Playwright, Windows) | Everything works except the door depth: this Windows build of WebKit does not render CSS `perspective` at all (a one-element test square stays flat too), so the leaves look like they squeeze instead of swing |
 
 Real Safari on macOS and iOS uses Apple's compositor, which supports 3D perspective, but it was not available for testing here. Check the door sequence on an iPhone and a Mac before launch.
+# elevate-academy
